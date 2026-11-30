@@ -1,0 +1,23 @@
+/* A fixed painted canvas, smoothly letterboxed; its bitmap never changes on resize. */
+:root { color-scheme: dark; background: #111522; }
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { display: grid; place-items: center; background: #111522; }
+canvas {
+  display: block;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  image-rendering: auto;
+  touch-action: none;
+  outline: none;
+  cursor: crosshair;
+}
+canvas:focus-visible { outline: 1px solid #ffce6a; outline-offset: -2px; }
+#status {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+@media print {
+  html, body { height: auto; background: white; }
+  canvas { width: 100%; height: auto; }
+}
