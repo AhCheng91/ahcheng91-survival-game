@@ -25,7 +25,8 @@ export function drawIcon(c,kind,x,y,scale=1) {
     for(const [a,b] of [[-10,0],[10,0],[0,9]]){ellipse(c,a,b,8,8,P.berry,P.ink);ellipse(c,a-2,b-3,2,2,P.berryLight);}
   } else if(kind==='axe') {
     c.rotate(0.45);shape(c,'M -3 -19 L 3 -19 L 3 22 L -3 22 Z',P.barkLight);
-    shape(c,'M -3 -17 L 12 -22 Q 10 -12 20 -6 L 1 -3 L -4 -8 Z',P.metal);shape(c,'M 12 -22 Q 10 -12 20 -6 L 16 -7 L 7 -17 Z',P.metalShade,null);
+    shape(c,'M -4 -17 L 10 -22 Q 9 -14 18 -9 L 1 -5 L -4 -9 Z','#b6bcc6');shape(c,'M -4 -17 L 10 -22 L 8 -18 L -3 -13 Z','#5c6573',null);
+    shape(c,'M 1 -5 Q 12 -6 18 -9',null,'#eef2f4',2);
     c.strokeStyle=P.rope;c.lineWidth=2;c.beginPath();c.moveTo(-4,-9);c.lineTo(5,-7);c.moveTo(-4,-5);c.lineTo(5,-3);c.stroke();
   } else if(kind==='spear') {
     c.rotate(0.65);shape(c,'M -2 -12 L 2 -12 L 2 25 L -2 25 Z',P.barkLight);shape(c,'M 0 -29 L 8 -11 L 1 -6 L -7 -11 Z',P.metal);shape(c,'M 0 -29 L 1 -6 L -7 -11 Z',P.metalShade,null);
@@ -58,12 +59,12 @@ function heart(c,x,y,filled) {
 function rail(c,g) {
   const r=UI.rail;
   c.save();
-  shape(c,`M ${r.x+9} ${r.y} L ${r.x+r.w-10} ${r.y-2} L ${r.x+r.w+3} ${r.y+10} L ${r.x+r.w-1} ${r.y+r.h-6} L ${r.x+r.w-12} ${r.y+r.h} L ${r.x+5} ${r.y+r.h-2} L ${r.x-3} ${r.y+r.h-13} L ${r.x-2} ${r.y+9} Z`,P.wood,P.ink,2);
+  shape(c,`M ${r.x+9} ${r.y} L ${r.x+r.w-10} ${r.y-2} L ${r.x+r.w+3} ${r.y+10} L ${r.x+r.w-1} ${r.y+r.h-6} L ${r.x+r.w-12} ${r.y+r.h} L ${r.x+5} ${r.y+r.h-2} L ${r.x-3} ${r.y+r.h-13} L ${r.x-2} ${r.y+9} Z`,g.clock.phase==='dusk'?'#42231f':P.wood,P.ink,2);
   c.strokeStyle=P.woodRim;c.lineWidth=1;c.beginPath();c.moveTo(r.x+9,r.y+3);c.lineTo(r.x+r.w-12,r.y+1);c.stroke();
   for(const x of [r.x+10,r.x+r.w-10]){ellipse(c,x,r.y+14,2.3,2.3,P.ink);ellipse(c,x,r.y+r.h-14,2.3,2.3,P.ink);}
   for(let i=0;i<6;i++) {
     const x=UI.firstSlot+i*(UI.slot+UI.gap),y=UI.slotsY,item=g.world.slots[i],selected=g.world.selected===i;
-    c.fillStyle=P.woodDark;c.fillRect(x,y,UI.slot,UI.slot);c.strokeStyle=selected?P.flame:P.woodLight;c.lineWidth=selected?2:1;c.strokeRect(x+0.5,y+0.5,UI.slot-1,UI.slot-1);
+    c.fillStyle=g.clock.phase==='dusk'?'#2c1b1b':P.woodDark;c.fillRect(x,y,UI.slot,UI.slot);c.strokeStyle=selected?P.flame:P.woodLight;c.lineWidth=selected?2:1;c.strokeRect(x+0.5,y+0.5,UI.slot-1,UI.slot-1);
     c.globalAlpha=g.world.inventory[item]?1:0.3;drawIcon(c,item,x+27,y+25,0.74);c.globalAlpha=1;
     text(c,String(i+1),x+5,y+12,10,P.parchmentShade);text(c,String(g.world.inventory[item]||0),x+UI.slot-4,y+UI.slot-4,14,P.parchment,'right');
     if(selected){c.fillStyle=P.flame;c.beginPath();c.moveTo(x+22,y-5);c.lineTo(x+26,y-9);c.lineTo(x+30,y-5);c.fill();}

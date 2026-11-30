@@ -105,7 +105,7 @@ export const P = {
   glow: 'rgba(255,158,54,0.36)', glowSoft: 'rgba(255,157,62,0.15)', clear: 'rgba(0,0,0,0)',
   shadow: 'rgba(24,35,35,0.19)', shadowHard: 'rgba(24,29,28,0.29)',
   night: '#1b2136', nightDeep: '#111627', duskGround: '#6d6a4e', pink: '#e9aa8f',
-  wolf: '#2a2c38', wolfShade: '#202431', wolfMane: '#89928d', wolfRim: '#585f6b',
+  wolf: '#232634', wolfShade: '#1b2030', wolfMane: '#b9b2a6', wolfRim: '#8297b8',
   eyes: '#9ff06a', eyeGlow: 'rgba(159,240,106,0.28)', deer: '#b98b57', deerLight: '#dfbb86',
   deerShade: '#8d6749', bone: '#e0d7b7', meat: '#bd6350', hide: '#bb8c58',
   heart: '#ce6349', heartLight: '#ed9572', heartEmpty: '#554535',

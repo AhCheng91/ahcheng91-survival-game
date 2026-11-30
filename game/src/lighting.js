@@ -28,13 +28,11 @@ export function gradeFrame(ctx,game,project,veil,painting) {
     ctx.fillStyle=key;ctx.fillRect(0,0,W,H);
     ctx.fillStyle='rgba(255,238,196,0.05)';ctx.fillRect(0,0,W,H);
   } else if(phase==='dusk') {
-    ctx.globalCompositeOperation='multiply';ctx.fillStyle='#9c6c76';ctx.fillRect(0,0,W,H);
-    ctx.globalCompositeOperation='source-over';ctx.fillStyle='rgba(255,132,66,0.30)';ctx.fillRect(0,0,W,H);
-    const rose=ctx.createRadialGradient(610,390,200,610,390,760);
-    rose.addColorStop(0,P.clear);rose.addColorStop(1,'rgba(120,60,120,0.16)');
-    ctx.fillStyle=rose;ctx.fillRect(0,0,W,H);
+    // Dusk is an ambient cool-down, not a sepia wash: the heath keeps its green
+    // until a local fire restores its colour below.
+    ctx.fillStyle='rgba(42,42,52,0.67)';ctx.fillRect(0,0,W,H);
     const far=ctx.createLinearGradient(0,0,0,H/2);
-    far.addColorStop(0,'rgba(24,35,74,0.58)');far.addColorStop(0.55,'rgba(31,39,77,0.42)');far.addColorStop(0.8,'rgba(40,40,80,0.22)');far.addColorStop(1,P.clear);
+    far.addColorStop(0,'rgba(46,44,96,0.35)');far.addColorStop(0.55,'rgba(46,44,96,0.28)');far.addColorStop(0.82,'rgba(46,44,96,0.12)');far.addColorStop(1,P.clear);
     ctx.fillStyle=far;ctx.fillRect(0,0,W,H/2);
   } else if(phase==='night') {
     ctx.globalCompositeOperation='multiply';ctx.fillStyle='#717586';ctx.fillRect(0,0,W,H);
@@ -55,24 +53,44 @@ export function gradeFrame(ctx,game,project,veil,painting) {
     mist.addColorStop(0,P.clear);mist.addColorStop(0.65,'rgba(220,225,235,0.18)');mist.addColorStop(1,'rgba(220,225,235,0.18)');
     ctx.fillStyle=mist;ctx.fillRect(0,H*2/3,W,H/3);
   }
-  // Fire restores local paint through a feathered mask, with amber rather than green illumination.
+  // Local fire masks restore the material colours lost to the cold ambient light.
   if(phase==='night'||phase==='dusk') {
-    original.globalCompositeOperation='multiply';original.fillStyle=phase==='night'?'#ff925c':'#ff9a72';original.fillRect(0,0,W,H);
+    // Night keeps its established amber recovery. Dusk restores the original
+    // pigments untouched, so only the fire's own light supplies the warmth.
+    if(phase==='night') { original.globalCompositeOperation='multiply';original.fillStyle='#ff925c';original.fillRect(0,0,W,H); }
     c.globalCompositeOperation='source-over';c.clearRect(0,0,W,H);
     for(const l of game.world.lights) {
       const p=project({x:l.flameX??l.x,y:l.flameY??l.y}),r=(l.visualRadius??l.radius)*(p.scale||1)*(phase==='dusk'?0.55:0.78);
       const g=c.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
       g.addColorStop(0,'rgba(0,0,0,0.96)');g.addColorStop(0.23,'rgba(0,0,0,0.90)');g.addColorStop(1,P.clear);
       c.fillStyle=g;c.fillRect(p.x-r,p.y-r,r*2,r*2);
+      if(phase==='dusk'&&l.kind!=='lantern') {
+        const ground=project({x:l.x,y:l.groundY}),radius=l.radius*(ground.scale||1)*1.25;
+        c.save();c.translate(ground.x,ground.y);c.scale(1,0.64);
+        const pool=c.createRadialGradient(0,0,0,0,0,radius);
+        pool.addColorStop(0,'rgba(0,0,0,0.78)');pool.addColorStop(0.35,'rgba(0,0,0,0.62)');pool.addColorStop(1,P.clear);
+        c.fillStyle=pool;c.fillRect(-radius,-radius,radius*2,radius*2);c.restore();
+      }
     }
     original.globalCompositeOperation='destination-in';original.drawImage(veil,0,0);ctx.drawImage(painting,0,0);
-    ctx.globalCompositeOperation='screen';
+    ctx.save();ctx.globalCompositeOperation=phase==='dusk'?'source-over':'screen';
+    if(phase==='dusk') {
+      // The beacon receives an edge light, not an orange repaint of its stone.
+      const b=project(game.world.beacon),s=(b.scale||1)*1.08;
+      ctx.beginPath();ctx.rect(0,0,W,H);
+      for(const [i,[x,y]] of [[-76,3],[-74,-27],[-57,-22],[-48,-150],[-58,-178],[-22,-183],[50,-177],[58,-165],[49,-151],[57,-22],[79,-20],[87,-5],[80,6],[53,15],[-46,15]].entries()) {
+        if(i===0)ctx.moveTo(b.x+x*s,b.y+y*s);else ctx.lineTo(b.x+x*s,b.y+y*s);
+      }
+      ctx.closePath();ctx.clip('evenodd');
+    }
     for(const l of game.world.lights) {
-      const p=project({x:l.flameX??l.x,y:l.flameY??l.y}),r=(l.visualRadius??l.radius)*(p.scale||1)*0.66,g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
-      g.addColorStop(0,l.kind==='lantern'?'rgba(255,176,67,0.20)':'rgba(255,119,34,0.34)');g.addColorStop(1,P.clear);
+      const p=project({x:l.flameX??l.x,y:l.flameY??l.y}),r=(l.visualRadius??l.radius)*(p.scale||1)*(phase==='dusk'?1:0.66),g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+      g.addColorStop(0,l.kind==='lantern'?'rgba(255,176,67,0.20)':phase==='dusk'?'rgba(255,132,42,0.52)':'rgba(255,119,34,0.34)');
+      if(phase==='dusk') { g.addColorStop(0.42,l.kind==='lantern'?'rgba(255,176,67,0.10)':'rgba(255,132,42,0.28)');g.addColorStop(0.72,'rgba(255,132,42,0.08)'); }
+      g.addColorStop(1,P.clear);
       ctx.fillStyle=g;ctx.fillRect(p.x-r,p.y-r,r*2,r*2);
     }
-    ctx.globalCompositeOperation='source-over';
+    ctx.restore();ctx.globalCompositeOperation='source-over';
   }
   if(phase==='dusk') {
     // The pond holds the cool sky while the dry heath takes the amber key.
@@ -97,13 +115,21 @@ export function createLighting() {
   const veil=document.createElement('canvas'),painting=document.createElement('canvas');
   veil.width=painting.width=VIEW.width;veil.height=painting.height=VIEW.height;
   function pools(ctx,game,project) {
+    const dusk=game.clock.phase==='dusk';
     for(const l of game.world.lights) {
       if(l.kind==='lantern'&&game.clock.phase==='day')continue;
-      const p=project({x:l.flameX??l.x,y:l.groundY}),r=(l.visualRadius??l.radius)*(p.scale||1)*(l.kind==='beacon'?0.85:l.kind==='lantern'?1:0.72);
+      const p=project({x:l.flameX??l.x,y:l.groundY}),r=(l.visualRadius??l.radius)*(p.scale||1)*(dusk?(l.kind==='beacon'?0.98:l.kind==='campfire'?0.92:l.kind==='lantern'?0.72:0.82):(l.kind==='beacon'?0.85:l.kind==='lantern'?1:0.72));
       ctx.save();ctx.translate(p.x,p.y);ctx.scale(1,0.38);
       const g=ctx.createRadialGradient(-r*0.08,-5,4,0,0,r);
-      g.addColorStop(0,'rgba(255,169,58,0.60)');g.addColorStop(0.4,'rgba(255,145,40,0.25)');g.addColorStop(1,P.clear);
-      ctx.globalCompositeOperation='screen';ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.restore();
+      g.addColorStop(0,dusk?'rgba(255,139,45,0.48)':'rgba(255,169,58,0.60)');g.addColorStop(0.4,dusk?'rgba(255,139,45,0.24)':'rgba(255,145,40,0.25)');g.addColorStop(1,P.clear);
+      ctx.globalCompositeOperation=dusk?'source-over':'screen';ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.restore();
+    }
+    if(dusk) {
+      const fires=game.world.lights.filter(l=>l.kind==='beacon'||l.kind==='campfire');
+      if(fires.length>1) {
+        const a=project({x:fires[0].x,y:fires[0].groundY}),b=project({x:fires[1].x,y:fires[1].groundY});
+        ctx.save();ctx.globalCompositeOperation='screen';ctx.strokeStyle='rgba(255,145,42,0.20)';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo((a.x+b.x)/2,(a.y+b.y)/2-8,b.x,b.y);ctx.stroke();ctx.restore();
+      }
     }
   }
   return {pools,apply:(ctx,game,project)=>gradeFrame(ctx,game,project,veil,painting)};

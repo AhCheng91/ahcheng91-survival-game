@@ -11,7 +11,7 @@ function shadow(c,x,y,rx,ry,phase,height=80) {
   const dusk=phase==='dusk',length=height*0.44*(dusk?2.6:1);
   // All standing things share the same upper-left sun, with a separate soft base contact.
   if(phase!=='night') {
-    c.fillStyle=dusk?'rgba(60,30,70,0.30)':'rgba(40,60,90,0.16)';
+    c.fillStyle=dusk?'rgba(38,34,78,0.42)':'rgba(40,60,90,0.16)';
     c.beginPath();c.moveTo(-rx*0.65,0);c.bezierCurveTo(-rx,-ry,rx*0.45,-ry,rx*0.7,0);
     c.lineTo(length+rx*0.40,length*0.47);c.quadraticCurveTo(length+rx*0.2,length*0.47+ry,length-rx*0.35,length*0.47+ry*0.5);c.closePath();c.fill();
   }
@@ -50,7 +50,7 @@ function tree(c,n,time,phase) {
     c.save();c.translate(x,y);c.scale(s,s);
     shape(c,'M -17 0 Q -26 -11 -13 -17 Q -8 -26 4 -18 Q 18 -22 20 -9 Q 26 2 10 5 Q -1 14 -10 5 Z',deep,null);c.restore();
   }
-  shape(c,'M -47 -98 Q -52 -116 -35 -121 M -24 -134 Q -16 -145 -4 -140 M 5 -145 Q 21 -153 31 -137 M -52 -73 Q -60 -84 -49 -93',null,phase==='dusk'?'rgba(255,180,110,0.55)':P.pineRim,2);
+  shape(c,'M -47 -98 Q -52 -116 -35 -121 M -24 -134 Q -16 -145 -4 -140 M 5 -145 Q 21 -153 31 -137 M -52 -73 Q -60 -84 -49 -93',null,phase==='dusk'?'rgba(132,147,185,0.44)':P.pineRim,2);
   c.globalAlpha=0.52;
   for(let i=0;i<17;i++) {
     const x=Math.sin(i*8+n.id)*39+(crooked?8:0),y=-62-((i*19+n.id*3)%75);
@@ -128,31 +128,32 @@ function emberPlume(c,time,id,height,bend) {
   c.restore();
 }
 
-function beacon(c,b,time) {
+function beacon(c,b,time,phase='day') {
   c.save();c.translate(b.x,b.y);c.scale(1.08,1.08);
+  const stone=phase==='dusk'?'#8d8f9c':P.rock,stoneLight=phase==='dusk'?'#b8bcc7':P.rockLight,stoneShade=phase==='dusk'?'#656b7b':P.rockShade;
   if(b.burning) {
     const glow=c.createRadialGradient(0,-183,5,0,-183,112);
     glow.addColorStop(0,'rgba(255,153,42,0.40)');glow.addColorStop(1,P.clear);
     c.fillStyle=glow;c.fillRect(-112,-295,224,224);
   }
   shape(c,'M -76 3 L -68 -11 L -44 -18 L 49 -16 L 71 -5 L 78 6 L 53 15 L -46 15 Z',P.rockShade,P.rockDark,1.8);
-  shape(c,'M -64 -5 L -47 -21 L 43 -21 L 66 -6 L 46 3 L -42 3 Z',P.rock,P.rockDark,1.5);
+  shape(c,'M -64 -5 L -47 -21 L 43 -21 L 66 -6 L 46 3 L -42 3 Z',stone,P.rockDark,1.5);
   // Six staggered courses, each block individually inked and highlighted.
   for(let row=0;row<6;row++) {
     const y=-22-row*23,w=57-row*2.1;
-    shape(c,`M ${-w} ${y} L ${-w+1.6} ${y-22} L ${w-1.6} ${y-22} L ${w} ${y} Z`,row%2?P.rock:P.rockShade,P.rockDark,1.4);
-    c.strokeStyle=P.rockLight;c.lineWidth=1;c.beginPath();c.moveTo(-w+4,y-20);c.lineTo(w-4,y-20);c.stroke();
+    shape(c,`M ${-w} ${y} L ${-w+1.6} ${y-22} L ${w-1.6} ${y-22} L ${w} ${y} Z`,row%2?stone:stoneShade,P.rockDark,1.4);
+    c.strokeStyle=stoneLight;c.lineWidth=1;c.beginPath();c.moveTo(-w+4,y-20);c.lineTo(w-4,y-20);c.stroke();
     const joint=row%2?-16:19;
     shape(c,`M ${joint} ${y-21} L ${joint-1} ${y-2}`,null,P.rockDark,1.5);
-    shape(c,`M ${-w+3} ${y-18} L ${-w+17} ${y-18} L ${-w+15} ${y-5} L ${-w+2} ${y-4} Z`,P.rockLight,null);
+    shape(c,`M ${-w+3} ${y-18} L ${-w+17} ${y-18} L ${-w+15} ${y-5} L ${-w+2} ${y-4} Z`,stoneLight,null);
     shape(c,`M ${w-15} ${y-20} L ${w-2} ${y-20} L ${w} ${y-1} L ${w-17} ${y-1} Z`,P.rockDark,null);
     if(b.burning) {
-      c.fillStyle=`rgba(255,161,76,${0.09+row*0.035})`;c.fillRect(-w+2,y-20,w*2-4,19);
-      shape(c,`M ${-w+1} ${y} L ${-w+2} ${y-21} L ${w-3} ${y-21}`,null,'rgba(255,180,110,0.55)',2);
+      if(phase!=='dusk') { c.fillStyle=`rgba(255,161,76,${0.09+row*0.035})`;c.fillRect(-w+2,y-20,w*2-4,19); }
+      shape(c,phase==='dusk'?`M ${-w+2} ${y-20} L ${w-3} ${y-20} M ${-w+2} ${y-19} L ${-w+1} ${y-9}`:`M ${-w+1} ${y} L ${-w+2} ${y-21} L ${w-3} ${y-21}`,null,'rgba(255,180,110,0.55)',2);
     }
     if(row%2===0)shape(c,`M ${-w+2} ${y+1} Q ${-w+11} ${y-4} ${-w+24} ${y+1} L ${-w+20} ${y+6} L ${-w+12} ${y+4} L ${-w+10} ${y+12} L ${-w+6} ${y+7} L ${-w+2} ${y+7} Z`,P.moss,null);
   }
-  shape(c,'M -55 -162 L -59 -178 L -43 -181 L -32 -170 L -22 -183 L -12 -179 L -2 -174 L 19 -181 L 29 -170 L 50 -177 L 58 -165 L 48 -151 L -45 -151 Z',P.rock,P.rockDark,2);
+  shape(c,'M -55 -162 L -59 -178 L -43 -181 L -32 -170 L -22 -183 L -12 -179 L -2 -174 L 19 -181 L 29 -170 L 50 -177 L 58 -165 L 48 -151 L -45 -151 Z',stone,P.rockDark,2);
   shape(c,'M -48 -166 Q 0 -148 50 -166 Q 40 -153 0 -152 Q -34 -153 -48 -166 Z',P.rockDark,P.inkSoft,1);
   shape(c,'M -49 -176 L -43 -180 L -33 -171 M -18 -179 L -8 -175 M 28 -170 L 48 -176',null,P.rockLight,2);
   // A split ember rune; only a repaired heart shines.
@@ -160,7 +161,7 @@ function beacon(c,b,time) {
   shape(c,'M -2 -57 L -10 -69 L -2 -83 L -8 -97 L 1 -111 L 9 -99 L 3 -85 L 11 -73 L 4 -58 Z',b.repaired?P.flameOrange:P.rockDark,P.rockShade,1);c.restore();
   if(!b.repaired)shape(c,'M 16 -133 L 6 -116 L 11 -109 L 0 -93 L 5 -83 L -7 -62 L -3 -44',null,P.rockDark,2);
   shape(c,'M -72 2 L -82 -12 L -74 -28 L -60 -26 L -51 -5 Z M 55 4 L 59 -22 L 79 -20 L 87 -5 L 80 6 Z',P.rock,P.rockDark,1.6);
-  shape(c,'M -81 -12 L -74 -27 L -60 -25 L -67 -13 Z M 59 -22 L 78 -20 L 70 -13 L 59 -13 Z',P.rockLight,null);
+  shape(c,'M -81 -12 L -74 -27 L -60 -25 L -67 -13 Z M 59 -22 L 78 -20 L 70 -13 L 59 -13 Z',stoneLight,null);
   shape(c,'M -56 4 Q -31 -4 -16 2 L -19 9 L -44 13 Z',P.moss,null);
   if(b.burning){c.save();c.translate(0,-166);ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,67+b.flicker*8,b.flicker);emberPlume(c,time,17,120,43);c.restore();}
   c.restore();
@@ -205,10 +206,16 @@ function wanderer(c,p,w,time) {
     c.translate(thrust,0);shape(c,'M -12 2 L 57 -5 L 58 -1 L -11 6 Z',P.barkLight,P.ink,1.2);shape(c,'M 75 -5 L 56 -11 L 51 -3 L 58 2 Z',P.metal,P.ink,1.3);shape(c,'M 75 -5 L 51 -3 L 58 2 Z',P.metalShade,null);
     shape(c,'M -2 1 L 3 -1 L 7 4 L 3 8 L -2 6 Z',P.skin,P.ink,1);
   } else if(tool==='axe'&&w.inventory.axe>0) {
-    if(action===1)shape(c,'M 6 -39 Q 46 -24 39 4 M 10 -45 Q 51 -27 44 6',null,'rgba(255,206,144,0.25)',2);
-    c.rotate(action<0?0.32:[0.82,1.35,1.9][action]);
-    shape(c,'M -3 15 L -3 -30 L 2 -30 L 3 15 Z',P.barkLight,P.ink,1.3);
-    shape(c,'M -2 -30 L 15 -37 Q 12 -24 23 -17 L 2 -14 L -4 -20 Z',P.metal,P.ink,1.5);shape(c,'M 15 -37 Q 12 -24 23 -17 L 17 -18 L 9 -29 Z',P.metalShade,null);
+    // The bent arm and entire swing stay outside the hood's right edge.
+    shape(c,'M -3 -3 Q 6 -4 14 0 L 16 6 L 10 9 L 0 4 Z',P.tealDark,P.ink,1);
+    c.translate(13,3);
+    if(action===1)shape(c,'M 8 -34 Q 35 -23 32 6 M 12 -38 Q 40 -25 37 8',null,'rgba(255,206,144,0.25)',2);
+    c.rotate(action<0?0.35:[0.35,1.55,2.0][action]);
+    shape(c,'M -2 12 L -2 -24 L 2 -24 L 2 12 Z',P.barkLight,P.ink,1.3);
+    shape(c,'M -3 -23 L 9 -27 Q 8 -20 16 -15 L 0 -11 L -4 -16 Z','#b6bcc6',P.ink,1.3);
+    shape(c,'M -3 -23 L 9 -27 L 8 -23 L -3 -19 Z','#5c6573',null);
+    shape(c,'M 9 -27 Q 8 -20 16 -15',null,'#eef2f4',2);
+    shape(c,'M -2 -17 L 3 -16 M -2 -13 L 3 -12',null,P.rope,1.3);
     shape(c,'M -5 -3 L 2 -5 L 6 0 L 2 5 L -4 4 Z',P.skin,P.ink,1);
   } else if(tool==='torch'&&w.inventory.torch>0) {
     shape(c,'M -2 12 L -3 -21 L 3 -21 L 3 12 Z',P.barkLight,P.ink,1.3);c.save();c.translate(0,-23);flame(c,22,0.4+Math.sin(time*12)*0.15);c.restore();ellipse(c,0,0,4,5,P.skin,P.ink);
@@ -221,39 +228,54 @@ function wanderer(c,p,w,time) {
 }
 
 function wolf(c,w,time,eyesOnly=false,fireRim=0) {
-  const scale=w.scale||1;
-  c.save();c.translate(w.x,w.y);c.scale(w.facing*0.96*scale,scale);
-  const lunge=w.mode==='lunge',walk=Math.sin(w.phase*6),bob=lunge?-3:Math.abs(walk)*1.3;
+  const lunge=w.mode==='lunge',scale=(w.scale||1)*(lunge?1.12:1),walk=Math.sin(w.phase*6);
+  c.save();c.translate(w.x,w.y);c.scale(w.facing*scale,scale);
+  const bob=lunge?-9:Math.abs(walk)*1.2;
   c.translate(0,bob);
   if(!eyesOnly) {
-    const stride=lunge?13:walk*7,dark=w.silhouette?P.nightDeep:P.wolf;
-    // Four separate legs: the near pair opens as the far pair tucks under the body.
-    shape(c,`M -24 -18 L ${-23+stride} -7 L ${-30+stride} 4 L ${-22+stride} 4 L -11 -15 Z M 14 -20 L ${17-stride} -5 L ${24-stride} 4 L ${30-stride} 3 L 23 -20 Z`,P.wolfShade,P.nightDeep,1);
-    shape(c,'M -29 -25 Q -42 -22 -50 -15 Q -55 -9 -49 -11 Q -39 -17 -26 -18 Z',dark,P.nightDeep,1);
-    shape(c,'M -32 -24 Q -29 -34 -15 -35 Q 1 -36 13 -32 L 22 -36 L 29 -26 L 29 -16 L 15 -9 Q 0 -13 -10 -11 L -26 -13 Z',dark,P.wolfShade,1.3);
-    if(!w.silhouette) {
-      shape(c,'M 8 -32 L 17 -40 L 18 -35 L 24 -37 L 23 -31 L 31 -29 L 26 -21 L 24 -8 L 17 -12 L 12 -22 L 4 -26 Z',P.wolfMane,null);
-      shape(c,'M 13 -28 L 24 -23 L 22 -9 L 17 -13 L 12 -23 Z',P.rockLight,null);
-      shape(c,'M -27 -28 Q -10 -36 3 -31 M 11 -32 L 17 -37 L 18 -33 L 23 -34',null,P.wolfRim,1.5);
-    }
-    // Long, lowered snout, pointed ears, and a dark open jaw with two small teeth.
-    shape(c,'M 23 -29 L 23 -46 L 31 -35 L 35 -39 L 38 -30 L 48 -25 L 51 -21 L 49 -16 L 36 -15 L 27 -19 L 21 -24 Z',dark,P.wolfShade,1.2);
-    if(!w.silhouette)shape(c,'M 25 -41 L 29 -35 L 25 -35 Z M 36 -35 L 36 -30 L 33 -32 Z',P.wolfRim,null);
+    const dark=P.wolf,stride=walk*5;
     if(lunge) {
-      shape(c,'M 34 -20 L 49 -19 L 45 -10 L 34 -12 L 29 -16 Z',P.nightDeep,P.wolfShade,0.8);
-      shape(c,'M 37 -19 L 39 -15 L 40 -19 Z M 45 -18 L 46 -14 L 48 -18 Z',P.bone,null);
-      shape(c,'M 34 -12 L 44 -10 L 48 -13',null,P.wolfRim,1);
-    } else shape(c,'M 35 -17 L 48 -18',null,P.nightDeep,1);
-    ellipse(c,49,-23,2.6,1.8,P.nightDeep);
-    shape(c,`M -24 -15 L -16 -13 L ${-28-stride} -2 L ${-34-stride} 3 L ${-23-stride} 4 L -9 -12 Z M 12 -15 L 19 -14 L ${27+stride} -4 L ${33+stride} 1 L ${37+stride} 5 L ${26+stride} 5 L 10 -9 Z`,dark,P.wolfShade,1.1);
-  } else {
-    if(fireRim>0&&!w.silhouette) {
-      c.save();c.globalAlpha=fireRim;
-      shape(c,'M -28 -29 Q -9 -38 9 -31 L 17 -40 L 18 -35 L 24 -37 M 23 -45 L 29 -36 M 36 -32 L 47 -25 M 14 -29 L 21 -26 L 23 -16',null,'#ffc17a',1.5);c.restore();
+      // A low leap line and dust fan point back to the take-off, opposite the muzzle.
+      c.save();c.globalAlpha=0.52;
+      shape(c,'M -65 0 Q -42 -21 -13 -23 M -60 6 Q -36 -9 -22 -9',null,'#9cabc2',1.3);
+      for(let i=0;i<8;i++) {
+        const dx=-43-i*3.8,dy=12-Math.sin(i*1.7)*5;
+        ellipse(c,dx,dy,2.3+i%3,1.1+i%2,'#b7b19d');
+      }
+      c.restore();
     }
-    c.shadowColor=P.eyes;c.shadowBlur=8;
-    ellipse(c,34,-28,2.1,1.65,P.eyes);ellipse(c,41,-26.5,1.7,1.45,P.eyes);c.shadowBlur=0;
-    ellipse(c,33.5,-28.3,0.7,0.7,'#e9ffd1');ellipse(c,40.5,-26.8,0.6,0.6,'#e9ffd1');
+    // Four thin, jointed limbs; the far pair is drawn first in the darker pigment.
+    const farHind=lunge?'M -22 -19 L -29 -9 L -15 -5 L -11 0 L -17 1 L -21 -3 L -35 -6 L -29 -23 Z':`M -22 -20 L ${-28-stride} -9 L ${-24-stride} 5 L ${-18-stride} 6 L ${-18-stride} 3 L ${-21-stride} 2 L ${-21-stride} -8 L -15 -17 Z`;
+    const farFront=lunge?'M 10 -20 L 17 -20 L 21 -11 L 32 -6 L 36 -1 L 30 1 L 25 -4 L 17 -6 L 11 -12 Z':`M 10 -22 L ${16+stride} -10 L ${10+stride} 5 L ${17+stride} 6 L ${19+stride} 3 L ${15+stride} 2 L ${21+stride} -10 L 17 -23 Z`;
+    shape(c,farHind,P.wolfShade,P.nightDeep,1);shape(c,farFront,P.wolfShade,P.nightDeep,1);
+    // The tail hangs from the rump with a small hooked tip, rather than a beetle's spike.
+    shape(c,'M -25 -28 Q -39 -22 -40 -10 Q -41 -2 -47 -7 Q -45 4 -39 0 Q -32 -7 -32 -17 L -23 -22 Z',dark,P.nightDeep,1);
+    // Long back, tucked waist and substantially deeper shoulder/chest.
+    shape(c,'M -29 -28 Q -24 -35 -12 -34 L 4 -34 L 12 -38 L 18 -35 L 24 -29 L 25 -19 L 19 -9 L 11 -10 L 4 -18 Q -4 -23 -12 -19 L -24 -16 L -30 -21 Z',dark,P.wolfShade,1.3);
+    if(!w.silhouette) {
+      shape(c,'M 2 -34 L 10 -40 L 12 -35 L 17 -38 L 19 -32 L 25 -28 L 21 -23 L 22 -15 L 18 -9 L 14 -13 L 11 -20 L 6 -25 L 8 -28 Z',P.wolfMane,null);
+      shape(c,'M 14 -30 L 23 -27 L 20 -18 L 18 -13 L 14 -21 Z','#d0c5ae',null);
+    }
+    const nearHind=lunge?'M -22 -19 L -13 -15 L -30 -4 L -40 6 L -46 6 L -43 2 L -34 -6 L -20 -18 Z':`M -24 -20 L -15 -18 L ${-12+stride} -9 L ${-20+stride} 6 L ${-12+stride} 7 L ${-10+stride} 4 L ${-15+stride} 3 L ${-6+stride} -10 L -13 -21 Z`;
+    const nearFront=lunge?'M 16 -20 L 22 -18 L 31 -9 L 43 -5 L 48 0 L 42 2 L 37 -2 L 28 -4 L 19 -11 Z':`M 15 -20 L 21 -20 L ${20-stride} -9 L ${24-stride} 5 L ${32-stride} 6 L ${32-stride} 3 L ${27-stride} 2 L ${25-stride} -10 L 23 -25 Z`;
+    shape(c,nearHind,dark,P.wolfShade,1.2);shape(c,nearFront,dark,P.wolfShade,1.2);
+    // Both ears are pointed; the long nose and eye line sit below the shoulders.
+    shape(c,'M 18 -29 L 21 -43 L 28 -34 L 34 -40 L 37 -28 L 41 -24 L 49 -22 L 50 -18 L 46 -15 L 35 -16 L 28 -20 L 22 -20 L 17 -24 Z',dark,P.wolfShade,1.2);
+    shape(c,'M 22 -39 L 26 -33 L 22 -34 Z M 33 -36 L 35 -29 L 31 -31 Z',P.wolfRim,null);
+    if(lunge) {
+      shape(c,'M 30 -19 L 47 -17 L 44 -9 L 35 -10 L 28 -15 Z',P.nightDeep,P.wolfShade,0.9);
+      shape(c,'M 31 -13 L 37 -10 L 45 -12 L 44 -8 L 35 -8 L 28 -14 Z',dark,P.wolfShade,0.9);
+      shape(c,'M 35 -18 L 37 -14 L 38 -18 Z M 43 -17 L 44 -13 L 46 -17 Z',P.bone,null);
+    } else shape(c,'M 33 -16 L 46 -17',null,P.nightDeep,1);
+    ellipse(c,49,-21,2.1,1.5,P.nightDeep);
+    shape(c,'M -25 -30 Q -17 -35 -6 -33 L 4 -34 M 20 -40 L 24 -34 M 35 -27 L 46 -23',null,P.wolfRim,1.2);
+  } else {
+    // A cold silhouette rim survives the warm ground light without recolouring the coat.
+    c.save();c.globalAlpha=w.silhouette?0.5:0.7+fireRim*0.2;
+    shape(c,'M -26 -30 Q -16 -35 -6 -33 L 4 -34 M 20 -40 L 24 -34 M 35 -27 L 46 -23',null,P.wolfRim,1.1);c.restore();
+    c.shadowColor=P.eyes;c.shadowBlur=3;
+    ellipse(c,31,-26,1.8,1.4,P.eyes);ellipse(c,37,-24.5,1.45,1.25,P.eyes);c.shadowBlur=0;
+    ellipse(c,30.5,-26.3,0.55,0.55,'#e9ffd1');ellipse(c,36.6,-24.8,0.5,0.5,'#e9ffd1');
   }
   c.restore();
 }
@@ -329,7 +351,7 @@ export function createRenderer(canvas,seed) {
       else if(e.kind==='campfire')campfire(a,e,time);
       else if(e.kind==='wall')palisade(a,e);
       else if(e.kind==='torch')torch(a,e);
-      else if(e.kind==='beacon')beacon(a,e,time);
+      else if(e.kind==='beacon')beacon(a,e,time,phase);
       else if(e.kind==='wolf')wolf(a,e,time);
       else if(e.kind==='deer')deer(a,e,time);
       else if(e.kind==='player')wanderer(a,g.player,g.world,time);
@@ -354,7 +376,7 @@ export function createRenderer(canvas,seed) {
       c.save();c.setTransform(zoom,0,0,zoom,ox,oy);c.globalAlpha=phase==='dusk'?0.74:0.42;
       wanderer(c,g.player,g.world,time);c.restore();
     }
-    if(phase!=='night') {
+    if(phase!=='night'&&phase!=='dusk') {
       // A two-pixel upper-left edge mask gives every painted object the same sun-side rim.
       r.globalCompositeOperation='source-over';r.clearRect(0,0,VIEW.width,VIEW.height);r.drawImage(actors,0,0);
       r.globalCompositeOperation='destination-out';r.drawImage(actors,2,2);
@@ -364,13 +386,23 @@ export function createRenderer(canvas,seed) {
     // The hollow eyes remain emissive even beyond the veil of firelight.
     c.save();c.setTransform(zoom,0,0,zoom,ox,oy);
     for(const s of [...structures,g.world.beacon])if(s.fuel>0&&s.kind!=='wall') {
+      if(phase==='dusk') {
+        // Emissive paint is the only vivid warm: keep flame cores clear of the air grade.
+        c.save();c.translate(s.x,s.y);
+        if(s.kind==='beacon') {
+          c.scale(1.08,1.08);c.translate(0,-166);
+          ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,67+s.flicker*8,s.flicker);
+        } else if(s.kind==='campfire') { c.translate(0,-10);flame(c,47+s.flicker*5,s.flicker); }
+        else { c.translate(0,-43);flame(c,27,s.flicker); }
+        c.restore();
+      }
       c.save();c.translate(s.x,s.y-(s.kind==='beacon'?205:30));
       if(s.kind==='beacon')emberPlume(c,time,17,120,43);else emberPlume(c,time,s.id,63,20);
       c.restore();
     }
     for(const animal of creatures)if(animal.kind==='wolf') {
       if(phase==='dusk') {
-        c.save();c.globalAlpha=animal.silhouette?1:0.65;wolf(c,animal,time);c.restore();
+        wolf(c,animal,time);
       }
       let fire=0;
       for(const l of g.world.lights)if(l.kind!=='lantern')fire=Math.max(fire,1-Math.hypot(animal.x-l.x,animal.y-25-l.y)/l.radius);
