@@ -1,7 +1,7 @@
 // Four seeded tableaux, rehearsed with the real fixed-step simulation and a small scripted pilot.
-import { UI } from './config.js';
+import { UI, P } from './config.js';
 import { emptyInput } from './input.js';
-import { makeNode, makeCreature, distance } from './world.js';
+import { makeNode, makeCreature, makeStructure, distance } from './world.js';
 import { craft, place, equip } from './crafting.js';
 import { setPhase } from './daynight.js';
 import { updateLights } from './lighting.js';
@@ -63,15 +63,25 @@ export function stageShot(name,seed,createGame) {
   const g=dress(rehearse(seed,createGame),scene),w=g.world,p=g.player;
   g.shot=scene;
   if(scene==='cover'||scene==='title') {
-    const tree=makeNode(w,'tree',958,994,1.12);tree.hits=1;
-    p.x=893;p.y=1016;equip(w,'axe');
-    setPhase(g.clock,'dusk',1,0.55);
-    makeCreature(w,'wolf',1558,817);makeCreature(w,'wolf',1640,858);
-    g.camera={x:510,y:500};
-    tick(g,['strike'],0,0,{x:tree.x-510,y:tree.y-530});
-    for(let i=0;i<5;i++)tick(g,[],0,0,{x:tree.x-g.camera.x,y:tree.y-25-g.camera.y});
-    p.hearts=2;p.hunger=40;
-    g.banner={title:'THE LONG DUSK',subtitle:'Gather by day. Keep the dark at bay.',time:UI.bannerTime};
+    // One diagonal of action, with quiet ground between the four large silhouettes.
+    w.nodes=w.nodes.filter(n=>!(n.x>780&&n.x<1700&&n.y>790&&n.y<1125));
+    const tree=makeNode(w,'tree',986,1007,1.05);tree.hits=1;tree.variant=2;
+    makeNode(w,'tree',817,943,1.08);makeNode(w,'tree',1619,870,1.08);
+    makeNode(w,'rock',1565,1090,0.65);
+    w.beacon.x=1440;w.beacon.y=920;w.beacon.repaired=true;w.beacon.burning=true;
+    w.beacon.hp=w.beacon.maxHp;w.beacon.fuel=48;w.beacon.fedNight=3;w.beacon.flicker=0.72;
+    w.structures=[];
+    makeStructure(w,'campfire',1240,980).flicker=0.64;
+    for(const [x,y] of [[1168,918],[1236,908],[1304,920]])makeStructure(w,'wall',x,y);
+    w.pickups=[{kind:'wood',count:6,x:1140,y:991,age:0}];
+    p.x=920;p.y=1008;p.facing=1;p.aim=-0.16;p.action='chop';p.actionTime=0.23;p.animation=1;
+    equip(w,'axe');setPhase(g.clock,'dusk',3,0.56);
+    const front=makeCreature(w,'wolf',1495,1035);front.facing=-1;front.mode='lunge';front.phase=0.34;front.timer=0.3;front.lungeX=-1;
+    const back=makeCreature(w,'wolf',1558,840);back.facing=-1;back.scale=0.74;back.silhouette=true;
+    w.inventory={...w.inventory,wood:18,stone:13,berries:6,axe:1,torch:1,meat:0,cooked:1};w.slots[5]='cooked';
+    w.particles=[[-21,34,0.1],[0,48,0.8],[15,25,1.4]].map(([dx,z,rotation])=>({kind:'wood',x:tree.x+dx,y:tree.y-6,z,vx:0,vy:0,vz:0,life:0.7,maxLife:1,size:3.5,rotation,color:P.cut}));
+    p.hearts=2;p.hunger=46;
+    g.banner={title:'THE LONG DUSK',subtitle:'Two dawns behind you. Keep the beacon burning.',time:UI.bannerTime};
   } else if(scene==='night') {
     setPhase(g.clock,'night',2,0.54);equip(w,'spear');
     p.x=1060;p.y=1058;p.aim=Math.PI;p.facing=-1;
@@ -86,9 +96,10 @@ export function stageShot(name,seed,createGame) {
     p.hearts=1;p.hunger=18;
     g.banner={title:'A CIRCLE OF BORROWED SUN',subtitle:'Night two. Hold until the dawn.',time:UI.bannerTime};
   } else if(scene==='craft') {
-    setPhase(g.clock,'day',2,0.6);
+    setPhase(g.clock,'dawn',2,0.48);
     p.x=1340;p.y=1020;equip(w,'axe');wait(g,24);
     g.panel=true;g.craftSelection=3;
+    w.inventory.wood=1;w.inventory.axe=0;equip(w,'torch');
     p.hearts=3;p.hunger=76;
     g.banner={title:'MAKE A LITTLE LIGHT',subtitle:'',time:UI.bannerTime};
   } else {
@@ -104,7 +115,7 @@ export function stageShot(name,seed,createGame) {
     p.hearts=3;p.hunger=88;
     g.banner={title:'THE HEATH PROVIDES',subtitle:'Take only what the long night needs.',time:UI.bannerTime};
   }
-  g.camera={x:510,y:500};g.shake=0;g.prompt='';g.pointer.active=false;
+  g.camera={x:510,y:500,zoom:scene==='cover'||scene==='title'?1.12:1};g.shake=0;g.prompt='';g.pointer.active=false;
   p.vx=0;p.vy=0;
   updateLights(g);
   return g;

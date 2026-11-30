@@ -6,32 +6,58 @@ import { drawParticles } from './effects.js';
 import { drawHud, drawIcon, shape, ellipse } from './hud.js';
 import { drawScreens } from './screens.js';
 
-function shadow(c,x,y,rx,ry,long=false) {
-  c.save();
-  if(long){c.translate(x-18,y+7);c.rotate(-0.24);ellipse(c,0,0,rx*1.5,ry*1.2,P.shadow);}
-  else ellipse(c,x,y,rx,ry,P.shadow);
-  c.restore();
+function shadow(c,x,y,rx,ry,phase,height=80) {
+  c.save();c.translate(x,y);
+  const dusk=phase==='dusk',length=height*0.44*(dusk?2.6:1);
+  // All standing things share the same upper-left sun, with a separate soft base contact.
+  if(phase!=='night') {
+    c.fillStyle=dusk?'rgba(60,30,70,0.30)':'rgba(40,60,90,0.16)';
+    c.beginPath();c.moveTo(-rx*0.65,0);c.bezierCurveTo(-rx,-ry,rx*0.45,-ry,rx*0.7,0);
+    c.lineTo(length+rx*0.40,length*0.47);c.quadraticCurveTo(length+rx*0.2,length*0.47+ry,length-rx*0.35,length*0.47+ry*0.5);c.closePath();c.fill();
+  }
+  const contact=c.createRadialGradient(0,0,1,0,0,rx);
+  contact.addColorStop(0,'rgba(10,20,21,0.33)');contact.addColorStop(1,P.clear);
+  c.scale(1,ry/rx);c.fillStyle=contact;c.beginPath();c.arc(0,0,rx,0,Math.PI*2);c.fill();c.restore();
 }
 
 function tree(c,n,time,phase) {
-  c.save();c.translate(n.x,n.y);c.scale(n.size,n.size);
+  const variant=n.variant%3;
+  c.save();c.translate(n.x,n.y);c.scale(n.size*0.88,Math.min(n.size*0.88,variant===1?0.93:1.02));
   const sway=Math.sin(time*1.1+n.id)*0.6+(n.shake>0?Math.sin(n.shake*65)*3:0);
   c.translate(sway,0);
   if(n.depleted) {
     shape(c,'M -14 0 L -12 -18 L 12 -18 L 15 0 Z',P.trunk);ellipse(c,0,-18,12,4,P.cut,P.barkDark);
     shape(c,'M -3 -21 L 2 -27 L 5 -19 Z',P.cut,P.barkDark,1);c.restore();return;
   }
-  shape(c,'M -13 1 Q -8 -28 -9 -56 L -26 -76 L -21 -82 L -5 -66 L -4 -106 L 8 -107 L 10 -69 L 30 -87 L 34 -81 L 12 -57 Q 9 -30 15 0 L 4 -4 L -2 1 L -6 -3 Z',P.trunk,P.barkDark,1.8);
-  shape(c,'M -5 -5 L -3 -67 L 1 -88 L 4 -37 L 3 -6 Z',P.barkLight,null);
-  c.strokeStyle=P.barkDark;c.lineWidth=1.2;c.beginPath();c.moveTo(7,-17);c.quadraticCurveTo(3,-28,7,-44);c.moveTo(-10,-14);c.lineTo(-7,-28);c.stroke();
+  const hue=119+(n.id*7%27),light=27+(n.id*3%7);
+  const deep=`hsl(${hue},24%,${light-10}%)`,base=`hsl(${hue},25%,${light-3}%)`,top=`hsl(${hue-6},24%,${light+4}%)`;
+  const crooked=variant===2;
+  shape(c,crooked?'M -17 2 L -7 -21 L -13 -51 L -2 -74 L -24 -98 L -19 -104 L 6 -87 L 22 -119 L 31 -117 L 17 -78 L 2 -48 L 5 -22 L 19 3 L 7 -1 L 2 -9 L -1 2 L -5 -3 Z':'M -18 2 Q -7 -18 -10 -55 L -27 -81 L -21 -85 L -6 -66 L -4 -117 L 8 -117 L 11 -67 L 31 -91 L 35 -86 L 13 -55 Q 8 -18 21 3 L 8 -2 L 3 -10 L -1 3 L -5 -4 Z',P.trunk,P.barkDark,1.4);
+  shape(c,crooked?'M -5 -3 L -2 -26 L -7 -48 L 8 -79 L 15 -91 L 6 -64 L -1 -46 L 4 -22 L 7 -4 Z':'M -7 -4 L -4 -70 L 1 -100 L 3 -36 L 5 -7 Z',P.barkLight,null);
+  shape(c,'M -17 1 L -26 6 L -15 -5 M 15 0 L 26 5 L 16 -7 M 0 -2 L -3 9',null,P.barkDark,2.2);
+  shape(c,'M 7 -17 Q 3 -28 7 -44 M -10 -14 L -7 -28 M -1 -35 L -3 -54',null,P.barkDark,1.1);
   if(n.hits>0){shape(c,'M 8 -24 L -4 -28 L 8 -33 Z',P.cut,P.barkDark,0.8);shape(c,'M 7 -16 L -2 -20 L 8 -24 Z',P.cut,P.barkDark,0.8);if(n.hits>1)shape(c,'M 8 -25 L -10 -30 L -9 -23 L 6 -20 Z',P.cut,P.barkDark,0.8);}
-  // Three broad lobes, with small irregularities at the edge instead of geometric circles.
-  shape(c,'M -43 -43 C -63 -43 -69 -61 -54 -73 C -65 -86 -50 -106 -35 -105 C -34 -122 -10 -124 1 -112 C 20 -118 36 -100 28 -85 C 46 -78 43 -57 24 -53 C 17 -35 -5 -33 -15 -43 C -25 -34 -38 -36 -43 -43 Z',P.pineDeep,P.barkDark,1.7);
-  shape(c,'M 12 -48 C -9 -50 -15 -68 -2 -82 C -14 -98 2 -117 21 -111 C 37 -125 58 -112 54 -96 C 72 -90 72 -68 57 -62 C 59 -42 29 -34 12 -48 Z',P.pine,P.barkDark,1.6);
-  shape(c,'M -25 -79 C -46 -79 -52 -100 -37 -113 C -46 -127 -32 -145 -16 -142 C -9 -160 17 -157 23 -140 C 42 -143 55 -123 43 -110 C 55 -95 36 -79 24 -80 C 11 -65 -13 -68 -25 -79 Z',P.pineLight,P.barkDark,1.6);
-  shape(c,'M -38 -114 C -45 -124 -32 -141 -18 -138 Q -9 -151 4 -148 M -54 -73 Q -60 -87 -47 -95 M 54 -96 Q 65 -88 61 -79',null,phase==='dusk'?P.pink:P.pineRim,2.2);
-  shape(c,'M -23 -96 Q -10 -89 -2 -101 M 16 -126 Q 26 -130 32 -120 M 20 -61 Q 33 -67 37 -61 M -42 -57 Q -34 -65 -27 -59',null,P.pineTip,2.3);
-  for(let i=0;i<4;i++){const x=[-27,22,36,-2][i],y=[-107,-91,-75,-133][i];ellipse(c,x,y,1.8,1.8,P.pineRim);}
+  // Round oak, tall spire, and a wind-crooked fork: genuinely different outer silhouettes.
+  const silhouettes=[
+    'M -45 -48 Q -70 -53 -57 -76 Q -72 -95 -50 -110 Q -54 -132 -30 -135 Q -20 -158 0 -147 Q 23 -160 37 -139 Q 62 -142 61 -117 Q 82 -100 64 -82 Q 74 -57 49 -50 Q 33 -31 13 -43 Q -10 -31 -25 -44 Q -36 -38 -45 -48 Z',
+    'M -33 -49 Q -52 -52 -43 -73 L -53 -80 Q -40 -90 -39 -106 L -45 -111 Q -30 -123 -28 -143 L -32 -148 Q -12 -154 -3 -182 Q 8 -167 18 -157 L 16 -147 Q 36 -139 31 -121 Q 49 -115 43 -96 L 52 -88 Q 45 -77 39 -74 Q 54 -54 33 -48 Q 15 -37 1 -47 Q -18 -36 -33 -49 Z',
+    'M -40 -55 Q -65 -57 -51 -79 Q -61 -99 -40 -107 Q -48 -127 -22 -128 Q -17 -149 5 -143 Q 18 -165 37 -148 Q 62 -151 60 -132 Q 84 -124 67 -106 Q 80 -87 57 -79 Q 46 -60 24 -69 L 9 -59 Q -11 -48 -24 -60 Q -32 -49 -40 -55 Z',
+  ];
+  shape(c,silhouettes[variant],base,P.barkDark,1.3);
+  shape(c,variant===1?'M -31 -105 Q -39 -128 -23 -138 Q -18 -159 -3 -176 Q 2 -159 14 -149 L 12 -140 Q 30 -134 23 -120 Q 33 -103 17 -100 Q -6 -84 -20 -103 Z':crooked?'M -36 -101 Q -47 -122 -22 -123 Q -14 -143 6 -136 Q 19 -158 36 -143 Q 58 -145 54 -125 Q 68 -116 55 -106 Q 32 -92 17 -104 Q -6 -84 -20 -99 Z':'M -48 -101 Q -49 -124 -28 -128 Q -19 -149 0 -140 Q 21 -152 33 -132 Q 55 -133 54 -113 Q 67 -99 51 -89 Q 27 -76 12 -89 Q -13 -71 -29 -91 Z',top,null);
+  // Three irregular interior shade clumps, plus small brush marks that follow the leaf masses.
+  for(const [x,y,s] of [[-30,-71,1],[24,-85,0.85],[1,-121,0.65]]) {
+    c.save();c.translate(x,y);c.scale(s,s);
+    shape(c,'M -17 0 Q -26 -11 -13 -17 Q -8 -26 4 -18 Q 18 -22 20 -9 Q 26 2 10 5 Q -1 14 -10 5 Z',deep,null);c.restore();
+  }
+  shape(c,'M -47 -98 Q -52 -116 -35 -121 M -24 -134 Q -16 -145 -4 -140 M 5 -145 Q 21 -153 31 -137 M -52 -73 Q -60 -84 -49 -93',null,phase==='dusk'?'rgba(255,180,110,0.55)':P.pineRim,2);
+  c.globalAlpha=0.52;
+  for(let i=0;i<17;i++) {
+    const x=Math.sin(i*8+n.id)*39+(crooked?8:0),y=-62-((i*19+n.id*3)%75);
+    shape(c,`M ${x-3} ${y+1} Q ${x} ${y-3} ${x+4} ${y-1}`,null,i%3===0?P.pineRim:top,1.5);
+  }
+  c.globalAlpha=1;
+  if(variant===0)for(const [x,y] of [[-31,-107],[-17,-114],[-24,-98]]){ellipse(c,x,y,2.7,3,P.berryDark);ellipse(c,x-0.6,y-1,1,1,P.berryLight);}
   c.restore();
 }
 
@@ -64,13 +90,13 @@ function flame(c,height,flicker=0.5) {
   shape(c,'M 0 6 C -6 2 0 -7 2 -12 C 9 -5 9 4 4 7 Z',P.flameCore,null);c.restore();
 }
 
-function campfire(c,s) {
+function campfire(c,s,time) {
   c.save();c.translate(s.x,s.y);
   ellipse(c,0,1,39,17,P.shadowHard);
   for(let i=0;i<9;i++) {const a=i/9*Math.PI*2,x=Math.cos(a)*34,y=Math.sin(a)*13;ellipse(c,x,y,9,6,P.rockShade,P.rockDark);ellipse(c,x-1,y-2,7,3.5,P.rock);}
   c.save();c.rotate(0.26);shape(c,'M -30 -7 L 27 -7 L 31 2 L -27 4 Z',P.trunk);ellipse(c,-28,-1,5,5,P.cut,P.barkDark);c.restore();
   c.save();c.rotate(-0.32);shape(c,'M -29 -5 L 26 -5 L 29 4 L -26 5 Z',P.barkLight);ellipse(c,27,0,5,5,P.cut,P.barkDark);c.restore();
-  if(s.fuel>0){c.translate(0,-10);flame(c,47+s.flicker*5,s.flicker);}
+  if(s.fuel>0){c.translate(0,-10);flame(c,47+s.flicker*5,s.flicker);emberPlume(c,time,s.id,65,20);}
   else{ellipse(c,0,-5,17,5,P.woodDark);ellipse(c,-3,-7,4,2,P.flameRed);}
   c.restore();
 }
@@ -91,8 +117,24 @@ function palisade(c,s) {
   c.restore();
 }
 
-function beacon(c,b) {
+function emberPlume(c,time,id,height,bend) {
+  c.save();c.globalCompositeOperation='screen';
+  for(let i=0;i<23;i++) {
+    const t=(i/23+time*0.17+(id||0)*0.031)%1;
+    const x=bend*t*t+Math.sin(i*4.7+time*1.5)*12*(1-t),y=-height*t;
+    c.globalAlpha=(1-t)*0.8;c.shadowColor=P.flameOrange;c.shadowBlur=5;
+    shape(c,`M ${x} ${y+4} Q ${x+2} ${y+1} ${x+3} ${y-3}`,null,i%4===0?P.flameCore:P.flameOrange,i%3===0?2:1.2);
+  }
+  c.restore();
+}
+
+function beacon(c,b,time) {
   c.save();c.translate(b.x,b.y);c.scale(1.08,1.08);
+  if(b.burning) {
+    const glow=c.createRadialGradient(0,-183,5,0,-183,112);
+    glow.addColorStop(0,'rgba(255,153,42,0.40)');glow.addColorStop(1,P.clear);
+    c.fillStyle=glow;c.fillRect(-112,-295,224,224);
+  }
   shape(c,'M -76 3 L -68 -11 L -44 -18 L 49 -16 L 71 -5 L 78 6 L 53 15 L -46 15 Z',P.rockShade,P.rockDark,1.8);
   shape(c,'M -64 -5 L -47 -21 L 43 -21 L 66 -6 L 46 3 L -42 3 Z',P.rock,P.rockDark,1.5);
   // Six staggered courses, each block individually inked and highlighted.
@@ -104,18 +146,23 @@ function beacon(c,b) {
     shape(c,`M ${joint} ${y-21} L ${joint-1} ${y-2}`,null,P.rockDark,1.5);
     shape(c,`M ${-w+3} ${y-18} L ${-w+17} ${y-18} L ${-w+15} ${y-5} L ${-w+2} ${y-4} Z`,P.rockLight,null);
     shape(c,`M ${w-15} ${y-20} L ${w-2} ${y-20} L ${w} ${y-1} L ${w-17} ${y-1} Z`,P.rockDark,null);
+    if(b.burning) {
+      c.fillStyle=`rgba(255,161,76,${0.09+row*0.035})`;c.fillRect(-w+2,y-20,w*2-4,19);
+      shape(c,`M ${-w+1} ${y} L ${-w+2} ${y-21} L ${w-3} ${y-21}`,null,'rgba(255,180,110,0.55)',2);
+    }
     if(row%2===0)shape(c,`M ${-w+2} ${y+1} Q ${-w+11} ${y-4} ${-w+24} ${y+1} L ${-w+20} ${y+6} L ${-w+12} ${y+4} L ${-w+10} ${y+12} L ${-w+6} ${y+7} L ${-w+2} ${y+7} Z`,P.moss,null);
   }
   shape(c,'M -55 -162 L -59 -178 L -43 -181 L -32 -170 L -22 -183 L -12 -179 L -2 -174 L 19 -181 L 29 -170 L 50 -177 L 58 -165 L 48 -151 L -45 -151 Z',P.rock,P.rockDark,2);
   shape(c,'M -48 -166 Q 0 -148 50 -166 Q 40 -153 0 -152 Q -34 -153 -48 -166 Z',P.rockDark,P.inkSoft,1);
   shape(c,'M -49 -176 L -43 -180 L -33 -171 M -18 -179 L -8 -175 M 28 -170 L 48 -176',null,P.rockLight,2);
   // A split ember rune; only a repaired heart shines.
-  shape(c,'M -2 -57 L -10 -69 L -2 -83 L -8 -97 L 1 -111 L 9 -99 L 3 -85 L 11 -73 L 4 -58 Z',b.repaired?P.flameOrange:P.rockDark,P.rockShade,1);
+  c.save();if(b.burning){c.shadowColor=P.flameOrange;c.shadowBlur=14;}
+  shape(c,'M -2 -57 L -10 -69 L -2 -83 L -8 -97 L 1 -111 L 9 -99 L 3 -85 L 11 -73 L 4 -58 Z',b.repaired?P.flameOrange:P.rockDark,P.rockShade,1);c.restore();
   if(!b.repaired)shape(c,'M 16 -133 L 6 -116 L 11 -109 L 0 -93 L 5 -83 L -7 -62 L -3 -44',null,P.rockDark,2);
   shape(c,'M -72 2 L -82 -12 L -74 -28 L -60 -26 L -51 -5 Z M 55 4 L 59 -22 L 79 -20 L 87 -5 L 80 6 Z',P.rock,P.rockDark,1.6);
   shape(c,'M -81 -12 L -74 -27 L -60 -25 L -67 -13 Z M 59 -22 L 78 -20 L 70 -13 L 59 -13 Z',P.rockLight,null);
   shape(c,'M -56 4 Q -31 -4 -16 2 L -19 9 L -44 13 Z',P.moss,null);
-  if(b.burning){c.save();c.translate(0,-166);flame(c,75+b.flicker*10,b.flicker);c.restore();}
+  if(b.burning){c.save();c.translate(0,-166);ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,67+b.flicker*8,b.flicker);emberPlume(c,time,17,120,43);c.restore();}
   c.restore();
 }
 
@@ -148,6 +195,7 @@ function wanderer(c,p,w,time) {
   shape(c,'M -14 -41 Q -1 -35 14 -41 L 14 -35 Q 1 -31 -14 -36 Z',P.scarf,P.ink,1);shape(c,'M -12 -39 Q 1 -34 12 -38',null,P.scarfLight,1.4);
   // Hanging lantern, including its handle, clear glass, wick, and swinging warm centre.
   c.save();c.translate(-20,-23);c.rotate(Math.sin(time*3)*0.12+(moving?Math.sin(p.animation)*0.16:0));
+  c.save();c.globalCompositeOperation='lighter';const glow=c.createRadialGradient(0,11,1,0,11,19);glow.addColorStop(0,'rgba(255,174,65,0.5)');glow.addColorStop(1,P.clear);c.fillStyle=glow;c.fillRect(-19,-8,38,38);c.restore();
   shape(c,'M -4 4 Q -5 -4 0 -4 Q 5 -4 4 4',null,P.ink,1.5);shape(c,'M -6 4 L 6 4 L 7 18 L -7 18 Z',P.flameOrange,P.ink,1.2);shape(c,'M -3 6 L 3 6 L 4 15 L -4 15 Z',P.flameCore,null);shape(c,'M -7 18 L 7 18 M -6 3 L 6 3',null,P.wood,2);c.restore();
   const tool=w.slots[w.selected];
   const action=p.actionTime>0?Math.min(2,Math.floor((1-p.actionTime/SURVIVOR.actionTime)*3)):-1;
@@ -157,6 +205,7 @@ function wanderer(c,p,w,time) {
     c.translate(thrust,0);shape(c,'M -12 2 L 57 -5 L 58 -1 L -11 6 Z',P.barkLight,P.ink,1.2);shape(c,'M 75 -5 L 56 -11 L 51 -3 L 58 2 Z',P.metal,P.ink,1.3);shape(c,'M 75 -5 L 51 -3 L 58 2 Z',P.metalShade,null);
     shape(c,'M -2 1 L 3 -1 L 7 4 L 3 8 L -2 6 Z',P.skin,P.ink,1);
   } else if(tool==='axe'&&w.inventory.axe>0) {
+    if(action===1)shape(c,'M 6 -39 Q 46 -24 39 4 M 10 -45 Q 51 -27 44 6',null,'rgba(255,206,144,0.25)',2);
     c.rotate(action<0?0.32:[0.82,1.35,1.9][action]);
     shape(c,'M -3 15 L -3 -30 L 2 -30 L 3 15 Z',P.barkLight,P.ink,1.3);
     shape(c,'M -2 -30 L 15 -37 Q 12 -24 23 -17 L 2 -14 L -4 -20 Z',P.metal,P.ink,1.5);shape(c,'M 15 -37 Q 12 -24 23 -17 L 17 -18 L 9 -29 Z',P.metalShade,null);
@@ -171,24 +220,40 @@ function wanderer(c,p,w,time) {
   c.restore();
 }
 
-function wolf(c,w,time,eyesOnly=false) {
-  c.save();c.translate(w.x,w.y);c.scale(w.facing*1.12,1.12);
+function wolf(c,w,time,eyesOnly=false,fireRim=0) {
+  const scale=w.scale||1;
+  c.save();c.translate(w.x,w.y);c.scale(w.facing*0.96*scale,scale);
   const lunge=w.mode==='lunge',walk=Math.sin(w.phase*6),bob=lunge?-3:Math.abs(walk)*1.3;
   c.translate(0,bob);
   if(!eyesOnly) {
-    // Four angular legs anchor the lean back to its base point.
-    shape(c,`M -23 -18 L -24 ${-2+walk*2} L -31 ${2+walk*2} L -16 ${2+walk*2} L -12 -16 M 18 -19 L 17 0 L 10 3 L 25 3 L 25 -15`,P.wolfShade,P.inkSoft,1.3);
-    shape(c,'M -31 -24 Q -47 -33 -54 -21 Q -52 -17 -48 -21 Q -39 -26 -30 -13 Z',P.wolf,P.wolfShade,1.4);
-    shape(c,'M -32 -24 Q -20 -41 -4 -36 Q 14 -36 25 -25 L 39 -29 L 46 -18 L 38 -9 L 19 -15 Q 8 -8 -10 -11 L -26 -13 Z',P.wolf,P.wolfShade,1.7);
-    shape(c,'M -22 -33 L -14 -40 L -8 -36 L -1 -42 L 2 -35 L 10 -39 L 12 -33 L 22 -33 L 21 -25 L 10 -21 L 1 -25 L -8 -23 L -12 -29 Z',P.wolfMane,null);
-    shape(c,'M 21 -27 L 25 -42 L 33 -32 L 40 -37 L 40 -25 L 49 -19 L 48 -13 L 36 -10 L 25 -16 Z',P.wolf,P.wolfShade,1.4);
-    shape(c,'M 26 -37 L 30 -31 L 26 -31 Z M 38 -33 L 38 -27 L 34 -28 Z',P.wolfRim,null);
-    shape(c,'M -22 -14 L -15 -10 L -20 1 L -26 4 L -15 4 L -8 -10 M 13 -15 L 17 -12 L 24 1 L 31 1 L 28 5 L 21 5 L 9 -11',P.wolf,P.wolfShade,1.2);
-    shape(c,'M 37 -11 L 47 -14 M 44 -20 L 48 -18',null,P.wolfRim,1);
-    if(lunge)shape(c,'M 38 -11 L 49 -15 L 44 -9 L 38 -8 Z',P.bone,P.wolfShade,0.8);
+    const stride=lunge?13:walk*7,dark=w.silhouette?P.nightDeep:P.wolf;
+    // Four separate legs: the near pair opens as the far pair tucks under the body.
+    shape(c,`M -24 -18 L ${-23+stride} -7 L ${-30+stride} 4 L ${-22+stride} 4 L -11 -15 Z M 14 -20 L ${17-stride} -5 L ${24-stride} 4 L ${30-stride} 3 L 23 -20 Z`,P.wolfShade,P.nightDeep,1);
+    shape(c,'M -29 -25 Q -42 -22 -50 -15 Q -55 -9 -49 -11 Q -39 -17 -26 -18 Z',dark,P.nightDeep,1);
+    shape(c,'M -32 -24 Q -29 -34 -15 -35 Q 1 -36 13 -32 L 22 -36 L 29 -26 L 29 -16 L 15 -9 Q 0 -13 -10 -11 L -26 -13 Z',dark,P.wolfShade,1.3);
+    if(!w.silhouette) {
+      shape(c,'M 8 -32 L 17 -40 L 18 -35 L 24 -37 L 23 -31 L 31 -29 L 26 -21 L 24 -8 L 17 -12 L 12 -22 L 4 -26 Z',P.wolfMane,null);
+      shape(c,'M 13 -28 L 24 -23 L 22 -9 L 17 -13 L 12 -23 Z',P.rockLight,null);
+      shape(c,'M -27 -28 Q -10 -36 3 -31 M 11 -32 L 17 -37 L 18 -33 L 23 -34',null,P.wolfRim,1.5);
+    }
+    // Long, lowered snout, pointed ears, and a dark open jaw with two small teeth.
+    shape(c,'M 23 -29 L 23 -46 L 31 -35 L 35 -39 L 38 -30 L 48 -25 L 51 -21 L 49 -16 L 36 -15 L 27 -19 L 21 -24 Z',dark,P.wolfShade,1.2);
+    if(!w.silhouette)shape(c,'M 25 -41 L 29 -35 L 25 -35 Z M 36 -35 L 36 -30 L 33 -32 Z',P.wolfRim,null);
+    if(lunge) {
+      shape(c,'M 34 -20 L 49 -19 L 45 -10 L 34 -12 L 29 -16 Z',P.nightDeep,P.wolfShade,0.8);
+      shape(c,'M 37 -19 L 39 -15 L 40 -19 Z M 45 -18 L 46 -14 L 48 -18 Z',P.bone,null);
+      shape(c,'M 34 -12 L 44 -10 L 48 -13',null,P.wolfRim,1);
+    } else shape(c,'M 35 -17 L 48 -18',null,P.nightDeep,1);
+    ellipse(c,49,-23,2.6,1.8,P.nightDeep);
+    shape(c,`M -24 -15 L -16 -13 L ${-28-stride} -2 L ${-34-stride} 3 L ${-23-stride} 4 L -9 -12 Z M 12 -15 L 19 -14 L ${27+stride} -4 L ${33+stride} 1 L ${37+stride} 5 L ${26+stride} 5 L 10 -9 Z`,dark,P.wolfShade,1.1);
   } else {
+    if(fireRim>0&&!w.silhouette) {
+      c.save();c.globalAlpha=fireRim;
+      shape(c,'M -28 -29 Q -9 -38 9 -31 L 17 -40 L 18 -35 L 24 -37 M 23 -45 L 29 -36 M 36 -32 L 47 -25 M 14 -29 L 21 -26 L 23 -16',null,'#ffc17a',1.5);c.restore();
+    }
     c.shadowColor=P.eyes;c.shadowBlur=8;
-    ellipse(c,32,-25,2.3,1.65,P.eyes);ellipse(c,40,-24,1.7,1.4,P.eyes);c.shadowBlur=0;
+    ellipse(c,34,-28,2.1,1.65,P.eyes);ellipse(c,41,-26.5,1.7,1.45,P.eyes);c.shadowBlur=0;
+    ellipse(c,33.5,-28.3,0.7,0.7,'#e9ffd1');ellipse(c,40.5,-26.8,0.6,0.6,'#e9ffd1');
   }
   c.restore();
 }
@@ -209,54 +274,111 @@ function torch(c,s) {
   c.save();c.translate(s.x,s.y);shape(c,'M -3 0 L -3 -43 L 3 -43 L 3 0 Z',P.barkLight,P.ink,1.5);c.translate(0,-43);flame(c,27,s.flicker);c.restore();
 }
 
+function foreground(c,g,project) {
+  const player=project(g.player),safe=new Path2D();safe.rect(0,0,VIEW.width,VIEW.height);
+  safe.ellipse(player.x,player.y-55,94,115,0,0,Math.PI*2);
+  c.save();c.clip(safe,'evenodd');
+  const crown='M -56 -30 Q -79 -40 -63 -65 Q -80 -85 -58 -106 Q -65 -128 -39 -137 Q -33 -162 -8 -154 Q 10 -178 31 -154 Q 60 -163 64 -138 Q 87 -128 75 -104 Q 94 -82 72 -62 Q 77 -37 49 -29 Q 25 -11 3 -26 Q -24 -9 -40 -28 Z';
+    for(const [x,y,s,flip] of [[-91,490,2.2,1],[1377,550,2.1,-1],[310,969,2.15,1],[1080,990,2.25,-1]]) {
+    c.save();c.translate(x,y);c.scale(s*flip,s);
+    shape(c,crown,'rgba(12,26,20,0.85)',null);
+    shape(c,'M -59 -105 Q -62 -128 -38 -133 Q -32 -156 -10 -148 M 10 -155 Q 30 -164 43 -144 M -55 -69 Q -65 -83 -55 -93',null,'rgba(74,96,65,0.24)',1.3);
+    shape(c,'M -26 -84 Q -10 -95 2 -83 M 28 -115 Q 44 -119 49 -108 M 21 -44 Q 38 -54 46 -44',null,'rgba(3,12,14,0.32)',2.5);c.restore();
+  }
+  // A non-repeating screen-edge fringe, kept below the action and behind the control plate.
+  for(let i=0;i<102;i++) {
+    const x=i*13+Math.sin(i*8)*5,h=12+(Math.sin(i*3.7)+1)*13;
+    shape(c,`M ${x-5} 724 Q ${x+2} ${718-h*0.6} ${x-7} ${720-h} Q ${x+5} ${717-h*0.5} ${x+5} 720 Q ${x+9} ${705-h*0.5} ${x+16} ${709-h} L ${x+10} 724 Z`,'rgba(12,26,20,0.85)',null);
+  }
+  c.restore();
+}
+
 export function createRenderer(canvas,seed) {
   canvas.width=VIEW.width;canvas.height=VIEW.height;
   const c=canvas.getContext('2d',{alpha:false}),terrain=paintTerrain(seed),lighting=createLighting();
+  const actors=document.createElement('canvas'),rim=document.createElement('canvas');
+  actors.width=rim.width=VIEW.width;actors.height=rim.height=VIEW.height;
+  const a=actors.getContext('2d'),r=rim.getContext('2d');
   function draw(g) {
     const time=g.tick*VIEW.step;
     const shakeX=Math.sin(g.tick*2.31)*g.shake,shakeY=Math.cos(g.tick*1.73)*g.shake*0.5;
-    const ox=-g.camera.x+shakeX,oy=-g.camera.y+shakeY;
-    const project=p=>({x:p.x+ox,y:p.y+oy});
+    const zoom=g.camera.zoom||1,ox=-g.camera.x*zoom+(1-zoom)*640+shakeX,oy=-g.camera.y*zoom+(1-zoom)*360+shakeY;
+    const project=p=>({x:p.x*zoom+ox,y:p.y*zoom+oy,scale:zoom});
     c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.lineCap='round';c.lineJoin='round';
     c.fillStyle=P.grass;c.fillRect(0,0,VIEW.width,VIEW.height);
-    c.drawImage(terrain,Math.round(ox),Math.round(oy));
-    const visible=p=>p.x+ox>-180&&p.x+ox<VIEW.width+180&&p.y+oy>-20&&p.y+oy<VIEW.height+210;
+    c.save();c.setTransform(zoom,0,0,zoom,ox,oy);c.drawImage(terrain,0,0);c.restore();
+    const visible=p=>{const v=project(p);return v.x>-180&&v.x<VIEW.width+180&&v.y>-20&&v.y<VIEW.height+210;};
     const nodes=g.world.nodes.filter(visible),structures=g.world.structures.filter(visible),creatures=g.world.creatures.filter(visible);
-    c.save();c.translate(ox,oy);
-    const long=g.clock.phase==='day';
-    for(const n of nodes)shadow(c,n.x,n.y,n.kind==='tree'?49*n.size:n.kind==='rock'?36:36,n.kind==='tree'?14:10,long);
-    for(const s of structures)shadow(c,s.x,s.y,s.kind==='wall'?42:40,12,long);
-    shadow(c,g.world.beacon.x,g.world.beacon.y,89,24,long);
-    for(const animal of creatures)shadow(c,animal.x,animal.y,animal.kind==='wolf'?45:43,11,long);
-    shadow(c,g.player.x,g.player.y,25,10,long);
+    c.save();c.setTransform(zoom,0,0,zoom,ox,oy);
+    const phase=g.clock.phase;
+    for(const n of nodes)shadow(c,n.x,n.y,n.kind==='tree'?43*n.size:32,n.kind==='tree'?14:9,phase,n.kind==='tree'?Math.min(170,140*n.size):40);
+    for(const s of structures)shadow(c,s.x,s.y,s.kind==='wall'?36:33,11,phase,s.kind==='wall'?59:42);
+    shadow(c,g.world.beacon.x,g.world.beacon.y,84,22,phase,195);
+    for(const animal of creatures)shadow(c,animal.x,animal.y,animal.kind==='wolf'?42:39,10,phase,48);
+    shadow(c,g.player.x,g.player.y,24,9,phase,95);
     c.restore();
     lighting.pools(c,g,project);
-    c.save();c.translate(ox,oy);
+    a.setTransform(1,0,0,1,0,0);a.clearRect(0,0,VIEW.width,VIEW.height);a.lineCap='round';a.lineJoin='round';
+    a.save();a.setTransform(zoom,0,0,zoom,ox,oy);
     const entities=[...nodes,...structures,...creatures,g.world.beacon,{kind:'player',x:g.player.x,y:g.player.y},...g.world.pickups];
     entities.sort((a,b)=>a.y-b.y||(a.id||0)-(b.id||0));
     for(const e of entities) {
-      if(e.kind==='tree')tree(c,e,time,g.clock.phase);
-      else if(e.kind==='rock')rock(c,e);
-      else if(e.kind==='bush')bush(c,e,time);
-      else if(e.kind==='campfire')campfire(c,e);
-      else if(e.kind==='wall')palisade(c,e);
-      else if(e.kind==='torch')torch(c,e);
-      else if(e.kind==='beacon')beacon(c,e);
-      else if(e.kind==='wolf')wolf(c,e,time);
-      else if(e.kind==='deer')deer(c,e,time);
-      else if(e.kind==='player')wanderer(c,g.player,g.world,time);
-      else if(e.count>0)drawIcon(c,e.kind,e.x,e.y-6,e.kind==='wood'?1.1:0.7);
+      if(e.kind==='tree')tree(a,e,time,g.clock.phase);
+      else if(e.kind==='rock')rock(a,e);
+      else if(e.kind==='bush')bush(a,e,time);
+      else if(e.kind==='campfire')campfire(a,e,time);
+      else if(e.kind==='wall')palisade(a,e);
+      else if(e.kind==='torch')torch(a,e);
+      else if(e.kind==='beacon')beacon(a,e,time);
+      else if(e.kind==='wolf')wolf(a,e,time);
+      else if(e.kind==='deer')deer(a,e,time);
+      else if(e.kind==='player')wanderer(a,g.player,g.world,time);
+      else if(e.count>0) {
+        drawIcon(a,e.kind,e.x,e.y-6,e.kind==='wood'?1.1:0.7);
+        if(e.kind==='wood') {
+          a.save();a.translate(e.x-15,e.y-8);a.rotate(-0.35);
+          shape(a,'M -5 -10 L -10 -3 L -1 -3 Z M 7 0 L 2 7 L 11 7 Z',P.cut,P.barkDark,0.8);
+          shape(a,'M -5 -8 L -5 -4 M 7 2 L 7 6',null,P.barkLight,0.8);a.restore();
+        }
+      }
     }
     if(g.placement) {
-      const p=g.placement;c.globalAlpha=0.55;
-      if(p.kind==='wall')palisade(c,{...p,hit:0});else campfire(c,{...p,fuel:1,flicker:0.5});
-      c.globalAlpha=1;c.strokeStyle=p.valid?P.tealRim:P.danger;c.lineWidth=2;c.setLineDash([5,4]);c.beginPath();c.ellipse(p.x,p.y,BUILD[p.kind].radius+8,15,0,0,Math.PI*2);c.stroke();c.setLineDash([]);
+      const p=g.placement;a.globalAlpha=0.55;
+      if(p.kind==='wall')palisade(a,{...p,hit:0});else campfire(a,{...p,fuel:1,flicker:0.5},time);
+      a.globalAlpha=1;a.strokeStyle=p.valid?P.tealRim:P.danger;a.lineWidth=2;a.setLineDash([5,4]);a.beginPath();a.ellipse(p.x,p.y,BUILD[p.kind].radius+8,15,0,0,Math.PI*2);a.stroke();a.setLineDash([]);
+    }
+    a.restore();c.drawImage(actors,0,0);
+    lighting.apply(c,g,project);
+    if(phase==='dusk'||phase==='night') {
+      // The close lantern gives the wanderer's dyed cloth its own readable local colour.
+      c.save();c.setTransform(zoom,0,0,zoom,ox,oy);c.globalAlpha=phase==='dusk'?0.74:0.42;
+      wanderer(c,g.player,g.world,time);c.restore();
+    }
+    if(phase!=='night') {
+      // A two-pixel upper-left edge mask gives every painted object the same sun-side rim.
+      r.globalCompositeOperation='source-over';r.clearRect(0,0,VIEW.width,VIEW.height);r.drawImage(actors,0,0);
+      r.globalCompositeOperation='destination-out';r.drawImage(actors,2,2);
+      r.globalCompositeOperation='source-in';r.fillStyle=phase==='dusk'?'rgba(255,180,110,0.55)':'rgba(255,231,180,0.30)';r.fillRect(0,0,VIEW.width,VIEW.height);
+      r.globalCompositeOperation='source-over';c.drawImage(rim,0,0);
+    }
+    // The hollow eyes remain emissive even beyond the veil of firelight.
+    c.save();c.setTransform(zoom,0,0,zoom,ox,oy);
+    for(const s of [...structures,g.world.beacon])if(s.fuel>0&&s.kind!=='wall') {
+      c.save();c.translate(s.x,s.y-(s.kind==='beacon'?205:30));
+      if(s.kind==='beacon')emberPlume(c,time,17,120,43);else emberPlume(c,time,s.id,63,20);
+      c.restore();
+    }
+    for(const animal of creatures)if(animal.kind==='wolf') {
+      if(phase==='dusk') {
+        c.save();c.globalAlpha=animal.silhouette?1:0.65;wolf(c,animal,time);c.restore();
+      }
+      let fire=0;
+      for(const l of g.world.lights)if(l.kind!=='lantern')fire=Math.max(fire,1-Math.hypot(animal.x-l.x,animal.y-25-l.y)/l.radius);
+      wolf(c,animal,time,true,Math.max(0,fire)*0.8);
     }
     c.restore();
-    lighting.apply(c,g,project);
-    // The hollow eyes remain emissive even beyond the veil of firelight.
-    c.save();c.translate(ox,oy);for(const animal of creatures)if(animal.kind==='wolf')wolf(c,animal,time,true);c.restore();
     drawParticles(c,g,project);
+    foreground(c,g,project);
     if(g.pointer.active&&!g.panel&&g.screen==='play') {
       const x=g.pointer.x,y=g.pointer.y;c.save();c.globalAlpha=0.6;c.strokeStyle=P.parchment;c.lineWidth=1;
       c.beginPath();c.arc(x,y,9,0,Math.PI*2);c.moveTo(x-14,y);c.lineTo(x-6,y);c.moveTo(x+6,y);c.lineTo(x+14,y);c.moveTo(x,y-14);c.lineTo(x,y-6);c.moveTo(x,y+6);c.lineTo(x,y+14);c.stroke();c.restore();

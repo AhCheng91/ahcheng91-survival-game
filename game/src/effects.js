@@ -44,7 +44,7 @@ export function stepEffects(game, dt) {
 export function drawParticles(ctx, game, project) {
   for (const p of game.world.particles) {
     const pos = project(p);
-    ctx.save(); ctx.translate(pos.x, pos.y - p.z); ctx.rotate(p.rotation);
+     ctx.save(); ctx.translate(pos.x, pos.y - p.z*(pos.scale||1)); ctx.scale(pos.scale||1,pos.scale||1); ctx.rotate(p.rotation);
     ctx.globalAlpha = Math.min(1, p.life * 3);
     ctx.fillStyle = p.color;
     if (p.kind === 'ember' || p.kind === 'spark') {

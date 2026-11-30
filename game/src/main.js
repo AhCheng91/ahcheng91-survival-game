@@ -120,3 +120,7 @@ window.emberfall={
   step(count,controls={}) {for(let i=0;i<count;i++){const sample={...emptyInput(),...controls};sample.actions=new Set(controls.actions||[]);game.step(sample);}renderer.draw(game);return {tick:game.tick,day:game.clock.day,phase:game.clock.phase,hearts:game.player.hearts};},
   restart(){game=createGame(seed);return game;},
 };
+window.__state=()=>{
+  const {phase,day}=game.clock,{hearts,hunger}=game.player,{world}=game,{inventory}=world;
+  return {phase,day,hearts,hunger,wolves:world.creatures.filter(c=>c.kind==='wolf').length,structures:world.structures.length,beacon:world.beacon.state,wood:inventory.wood};
+};

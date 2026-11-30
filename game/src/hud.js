@@ -51,6 +51,7 @@ function heart(c,x,y,filled) {
   c.save();c.translate(x,y);
   shape(c,'M 0 7 C -7 0 -17 -5 -14 -14 C -11 -23 -3 -20 0 -14 C 5 -23 14 -21 15 -12 C 16 -5 7 2 0 7 Z',filled?P.heart:P.heartEmpty,P.ink,2);
   if(filled)shape(c,'M -11 -13 Q -8 -20 -4 -15',null,P.heartLight,2.5);
+  else shape(c,'M 1 -17 L -3 -11 L 2 -8 L -2 -3 L 1 3',null,P.parchmentShade,0.8);
   c.restore();
 }
 
@@ -89,22 +90,26 @@ export function drawHud(c,g) {
   text(c,'keep the beacon burning',38,77,12,P.parchmentShade);
   for(let i=0;i<3;i++)heart(c,52+i*36,108,i<g.player.hearts);
   c.fillStyle=P.wood;c.fillRect(37,128,174,20);c.strokeStyle=P.woodRim;c.lineWidth=1;c.strokeRect(37.5,128.5,173,19);
-  c.fillStyle=P.woodDark;c.fillRect(40,131,168,14);c.fillStyle=P.hunger;c.fillRect(40,131,168*g.player.hunger/100,14);
+   c.fillStyle=P.woodDark;c.fillRect(40,131,168,14);
+   c.save();if(g.player.hunger<25)c.globalAlpha=0.78+Math.sin(g.tick*0.095)*0.22;
+   c.fillStyle=g.player.hunger<25?'#c8392f':P.hunger;c.fillRect(40,131,168*g.player.hunger/100,14);c.restore();
   c.save();c.beginPath();c.rect(40,131,168*g.player.hunger/100,14);c.clip();c.strokeStyle=P.hungerLight;c.lineWidth=1;for(let i=0;i<19;i++){c.beginPath();c.moveTo(44+i*9,133);c.lineTo(47+i*9,143);c.stroke();}c.restore();
   ellipse(c,45,138,3.7,4,P.berry);text(c,`${Math.round(g.player.hunger)}%`,218,143,13,P.parchment);
   if(g.player.stamina<99){c.fillStyle=P.woodDark;c.fillRect(39,155,168,3);c.fillStyle=P.tealRim;c.fillRect(39,155,168*g.player.stamina/100,3);}
   rail(c,g);dial(c,g);
-  // A five-dawn tally cut into a narrow stake, initially showing the first dawn.
+   // Completed dawns, rather than the current day, fill the five cuts in the stake.
   c.strokeStyle=P.woodRim;c.lineWidth=2;c.beginPath();c.moveTo(1236,285);c.lineTo(1236,452);c.stroke();
   text(c,'DAWNS',1236,270,10,P.parchmentShade,'center');
   for(let i=0;i<5;i++) {
-    const y=294+i*36,filled=i<Math.min(5,g.clock.day);
+     const y=294+i*36,filled=i<Math.min(5,g.clock.survived);
     shape(c,`M 1236 ${y-7} L 1243 ${y} L 1236 ${y+7} L 1229 ${y} Z`,filled?P.flame:P.woodDark,P.woodRim,1);
     text(c,String(i+1),1253,y+4,10,filled?P.parchment:P.woodRim);
   }
-  text(c,'WASD  move     SHIFT  run',34,647,12,P.parchmentShade);
-  text(c,'E  gather     B  craft     F  eat',34,670,12,P.parchmentShade);
-  text(c,'SPACE  dodge    TAB  tools    Q  throw',34,693,12,P.parchmentShade);
+   const plate=c.createLinearGradient(22,0,310,0);plate.addColorStop(0,'rgba(9,17,24,0.80)');plate.addColorStop(0.85,'rgba(9,17,24,0.66)');plate.addColorStop(1,P.clear);
+   c.fillStyle=plate;c.beginPath();c.roundRect(22,609,293,98,9);c.fill();
+   c.save();c.shadowColor=P.black;c.shadowBlur=2;c.shadowOffsetY=2;
+   for(const [i,line] of ['WASD move · SHIFT run','CLICK swing · E gather','B craft · F eat · TAB tools','SPACE dodge · Q throw'].entries())text(c,line,34,631+i*21,12,P.parchmentShade);
+   c.restore();
   const tool=g.world.slots[g.world.selected];
   text(c,tool==='spear'?'STONE-TIPPED SPEAR':tool==='axe'?'WOODCUTTER’S AXE':tool.toUpperCase(),640,621,10,P.parchmentShade,'center');
   text(c,g.world.beacon.repaired?'Beacon heart mended':'Mend the beacon',1239,659,14,P.parchment,'right',FONT.title);

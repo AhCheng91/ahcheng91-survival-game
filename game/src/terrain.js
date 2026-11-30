@@ -12,7 +12,7 @@ export function paintTerrain(seed) {
   // Broad, translucent brush-shaped fields, rather than noise or a tiled texture.
   for (let i=0;i<240;i++) {
     const x=range(rng,0,MAP.width),y=range(rng,0,MAP.height),r=range(rng,25,115);
-    c.fillStyle=pick(rng,[P.grassLight,P.grassShade,P.heath]); c.globalAlpha=range(rng,0.07,0.18);
+    c.fillStyle=pick(rng,[P.grassLight,P.grassShade,P.heath]); c.globalAlpha=range(rng,0.10,0.25);
     c.beginPath();c.ellipse(x,y,r,r*0.42,range(rng,-0.4,0.4),0,Math.PI*2);c.fill();
   }
   c.globalAlpha=1;c.lineCap='round';c.lineJoin='round';
@@ -22,6 +22,19 @@ export function paintTerrain(seed) {
   c.strokeStyle=P.dirtLight;c.globalAlpha=0.48;c.lineWidth=32;c.stroke(path);c.globalAlpha=1;
   const branch=new Path2D('M 1220 950 C 1315 1010 1430 1060 1530 1250 S 1700 1510 1900 1610');
   c.strokeStyle=P.dirtShade;c.lineWidth=38;c.stroke(branch);c.strokeStyle=P.dirt;c.lineWidth=28;c.stroke(branch);
+  // Break the brush's smooth outline with irregular bites of grass and grit along both banks.
+  let grit=0;
+  for(let i=0;i<4800;i++) {
+    const x=range(rng,300,2300),y=range(rng,330,1550);
+    c.lineWidth=83;const outer=c.isPointInStroke(path,x,y);
+    c.lineWidth=51;const inner=c.isPointInStroke(path,x,y);
+    if(!outer||inner)continue;
+    const r=range(rng,2,8);
+    c.fillStyle=pick(rng,[P.grass,P.grassShade,P.dirtShade]);c.globalAlpha=range(rng,0.35,0.7);
+    c.beginPath();c.moveTo(x-r,y);c.quadraticCurveTo(x-r*0.2,y-r,x+r,y-2);c.lineTo(x+r*0.6,y+3);c.lineTo(x-r*0.7,y+2);c.fill();
+    if(grit++%3===0){c.fillStyle=P.pebble;c.beginPath();c.ellipse(x+5,y+1,2.2,1.2,0.3,0,Math.PI*2);c.fill();}
+  }
+  c.globalAlpha=1;
   // An irregular bank with a pale far rim and dark, still water.
   const p=MAP.pond;
   c.save();c.translate(p.x,p.y);
@@ -35,11 +48,37 @@ export function paintTerrain(seed) {
     c.fillStyle=P.waterGlint;c.beginPath();c.ellipse(x,y,3,1.3,0,0,Math.PI*2);c.fill();
     c.strokeStyle=P.waterLight;c.lineWidth=1;c.beginPath();c.ellipse(x,y+1,15,4,0,0,Math.PI*2);c.stroke();
   }
+  for(const r of [25,39]) {
+    c.globalAlpha=r===25?0.46:0.24;c.strokeStyle=P.waterGlint;c.lineWidth=1;
+    c.beginPath();c.ellipse(68,25,r,r*0.25,0,0,Math.PI*2);c.stroke();
+  }
+  c.globalAlpha=1;
   c.restore();
   // Fish are ink-like silhouettes in the baked water, not a downloaded sprite.
   c.fillStyle=P.waterLight;c.globalAlpha=0.35;
   for(const [x,y] of [[605,1125],[705,1170]]) {c.beginPath();c.ellipse(x,y,9,3,-0.2,0,Math.PI*2);c.fill();c.beginPath();c.moveTo(x-8,y);c.lineTo(x-15,y-5);c.lineTo(x-14,y+5);c.fill();}
   c.globalAlpha=1;
+  // Sixty long, two-tone tufts in the playable clearing. Blades bend, rather than repeat a stamp.
+  for(let i=0;i<60;i++) {
+    const x=range(rng,590,1770),y=range(rng,670,1200);if(inPond(x,y,12)){i--;continue;}
+    c.lineWidth=1.3;c.strokeStyle=P.grassDeep;
+    for(let blade=0;blade<4;blade++) {
+      const h=range(rng,10,22),dx=(blade-1.5)*3;
+      c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+dx,y-h*0.45,x+dx*2.2,y-h);c.stroke();
+    }
+    c.strokeStyle=P.grassLight;c.lineWidth=0.8;c.beginPath();c.moveTo(x-1,y-1);c.quadraticCurveTo(x-2,y-9,x-7,y-15);c.moveTo(x+2,y-1);c.quadraticCurveTo(x+5,y-5,x+7,y-11);c.stroke();
+  }
+  // Loose little colonies of pale heath flowers, with empty ground between them.
+  for(let cluster=0;cluster<15;cluster++) {
+    const cx=range(rng,620,1730),cy=range(rng,690,1190);if(inPond(cx,cy,25))continue;
+    for(let k=0;k<5;k++) {
+      const x=cx+range(rng,-17,17),y=cy+range(rng,-8,8);
+      c.strokeStyle=P.tuft;c.lineWidth=0.8;c.beginPath();c.moveTo(x,y+6);c.lineTo(x-1,y-3);c.stroke();
+      c.fillStyle=k%3===0?P.flowerPink:P.parchmentLight;
+      for(let petal=0;petal<4;petal++){const a=petal*Math.PI/2;c.beginPath();c.ellipse(x+Math.cos(a)*2,y-3+Math.sin(a)*2,1.8,1.1,a,0,Math.PI*2);c.fill();}
+      c.fillStyle=P.hunger;c.fillRect(x-0.6,y-3.6,1.2,1.2);
+    }
+  }
   for(let i=0;i<MAP.tufts;i++) {
     const x=range(rng,20,MAP.width-20),y=range(rng,20,MAP.height-20);
     if(inPond(x,y,4))continue;
@@ -60,10 +99,19 @@ export function paintTerrain(seed) {
     c.fillStyle=P.pebble;c.beginPath();c.ellipse(x,y,range(rng,2,5),range(rng,1.4,3),0,0,Math.PI*2);c.fill();
     c.strokeStyle=P.parchmentShade;c.lineWidth=0.7;c.beginPath();c.moveTo(x-2,y-1);c.lineTo(x+1,y-2);c.stroke();
   }
+  for(let i=0;i<40;i++) {
+    const x=range(rng,610,1750),y=range(rng,670,1200);if(inPond(x,y,12)){i--;continue;}
+    c.fillStyle=P.grassDeep;c.beginPath();c.ellipse(x+1,y+2,4,1.6,0,0,Math.PI*2);c.fill();
+    c.fillStyle=P.pebble;c.beginPath();c.moveTo(x-3,y+1);c.lineTo(x-2,y-2);c.lineTo(x+2,y-3);c.lineTo(x+4,y);c.lineTo(x+1,y+2);c.fill();
+    c.strokeStyle=P.rockLight;c.lineWidth=0.7;c.beginPath();c.moveTo(x-2,y-1);c.lineTo(x+1,y-2);c.stroke();
+  }
   c.strokeStyle=P.reed;c.lineWidth=2;
   for(let i=0;i<28;i++) {
     const a=range(rng,0,Math.PI*2),x=p.x+Math.cos(a)*196,y=p.y+Math.sin(a)*97;
     c.beginPath();c.moveTo(x-5,y);c.quadraticCurveTo(x-12,y-12,x-9,y-19);c.moveTo(x,y+2);c.quadraticCurveTo(x-2,y-17,x+3,y-25);c.stroke();
+    c.strokeStyle=P.grassLight;c.lineWidth=0.8;c.beginPath();c.moveTo(x+1,y+1);c.quadraticCurveTo(x+9,y-9,x+13,y-16);c.stroke();
+    if(i%3===0){c.strokeStyle=P.barkDark;c.lineWidth=3;c.beginPath();c.moveTo(x+3,y-23);c.lineTo(x+3,y-30);c.stroke();}
+    c.strokeStyle=P.reed;c.lineWidth=2;
   }
   return canvas;
 }

@@ -30,7 +30,7 @@ function workbench(c,g) {
     text(c,r.name,p.x+85,y+19,17,P.wood,'left',FONT.title);
     const costs=Object.entries(r.cost).map(([k,v])=>`${v} ${k==='berries'?'berry wax':k}`).join('  +  ');
     text(c,costs,p.x+86,y+36,11,P.woodLight);
-    text(c,ready,p.x+p.w-30,y+25,ready==='READY'?11:10,ready==='READY'?P.success:P.danger,'right');
+    text(c,ready,p.x+p.w-30,y+25,ready==='READY'?11:10,ready==='READY'?P.success:'#c8392f','right');
     c.strokeStyle=P.parchmentShade;c.lineWidth=0.7;c.beginPath();c.moveTo(p.x+84,y+p.row-1);c.lineTo(p.x+p.w-28,y+p.row-1);c.stroke();
   }
   text(c,RECIPES[g.craftSelection].note,p.x+29,p.y+p.h-34,11,P.woodLight);

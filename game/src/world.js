@@ -32,7 +32,8 @@ export function makeCreature(world, kind, x, y) {
 export function createWorld(seed) {
   const world = {
     seed, rng: createRandom(seed), nextId: 1, nodes: [], structures: [], pickups: [], creatures: [],
-    beacon: { ...MAP.beacon, kind: 'beacon', repaired: false, burning: false, fedNight: 0, fuel: 0, hp: BUILD.beacon.hp, maxHp: BUILD.beacon.hp, flicker: 0, hit: 0 },
+    beacon: { ...MAP.beacon, kind: 'beacon', repaired: false, burning: false, fedNight: 0, fuel: 0, hp: BUILD.beacon.hp, maxHp: BUILD.beacon.hp, flicker: 0, hit: 0,
+      get state() { return this.burning?'burning':this.repaired?'mended':'broken'; } },
     inventory: { ...SUPPLIES.initial },
     slots: [...SUPPLIES.slots], selected: 3,
     particles: [], lights: [], events: [], stats: { gathered: 0, wolves: 0, nights: 0, crafted: 0 },
