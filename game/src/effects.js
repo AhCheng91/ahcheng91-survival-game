@@ -72,11 +72,30 @@ export function drawParticles(ctx, game, project) {
   for(const animal of game.world.creatures) {
     if(!(animal.impactUntil>game.tick))continue;
     const p=project({x:animal.impactX,y:animal.impactY}),age=(game.tick-animal.impactTick)*VIEW.step;
-    const k=p.scale||1;
-    // A short shoulder slash fades over nine fixed steps (0.15 seconds).
-    ctx.save();ctx.translate(p.x,p.y);ctx.scale(k,k);ctx.globalAlpha=Math.max(0,1-age/.15);
-    ctx.shadowColor='#fff3d0';ctx.shadowBlur=4;ctx.fillStyle='#fff0d0';
-    ctx.beginPath();ctx.moveTo(-8,7);ctx.quadraticCurveTo(-1,-1,7,-6);ctx.lineTo(1,2);ctx.closePath();ctx.fill();ctx.restore();
+    const k=p.scale||1,fade=Math.max(0,1-age/.15),wide=Math.max(0,1-age/.22);
+    // A white-hot flash on the struck wolf: the hit reads at thumbnail size.
+    ctx.save();ctx.translate(p.x,p.y);ctx.scale(k,k);
+    const flash=ctx.createRadialGradient(0,0,0,0,0,46);
+    flash.addColorStop(0,`rgba(255,255,248,${.95*fade})`);flash.addColorStop(.3,`rgba(255,240,196,${.72*fade})`);
+    flash.addColorStop(.62,`rgba(255,150,64,${.36*fade})`);flash.addColorStop(1,'rgba(255,120,40,0)');
+    ctx.fillStyle=flash;ctx.beginPath();ctx.arc(0,0,46,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=fade;ctx.fillStyle='rgba(206,54,40,.72)';
+    ctx.beginPath();ctx.ellipse(-5,3,15,10,-.42,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fffaf0';ctx.beginPath();ctx.ellipse(-4,2,8,5,-.42,0,Math.PI*2);ctx.fill();
+    // Bright orange and red sparks thrown out along the spear's line.
+    const rays=[[-1.55,.95],[-1.05,.82],[-.62,.66],[-.2,.92],[.35,.74],[.85,.88],[1.35,.68],[1.85,.82],[2.4,.6],[-2.2,.64]];
+    for(const [angle,reach] of rays) {
+      const d=16+reach*40*(1.18-wide*.42),ex=Math.cos(angle)*d,ey=Math.sin(angle)*d*.6;
+      ctx.strokeStyle=angle<-0.95||angle>1.55?'#ffd27a':'#ff8a3c';ctx.lineWidth=2.2;ctx.globalAlpha=fade*.96;
+      ctx.beginPath();ctx.moveTo(ex*.42,ey*.42);ctx.lineTo(ex,ey);ctx.stroke();
+      ctx.fillStyle='#fff3c8';ctx.beginPath();ctx.arc(ex,ey,1.6,0,Math.PI*2);ctx.fill();
+    }
+    // The hit number the fight shows, rising over the wound.
+    ctx.globalAlpha=Math.min(1,.42+fade*1.5);ctx.translate(30,-14-age*46);
+    ctx.font='bold 30px Georgia, "Times New Roman", serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.lineWidth=5.4;ctx.strokeStyle='rgba(36,18,10,.94)';ctx.strokeText('-18',0,0);
+    ctx.fillStyle='#ffe9a8';ctx.fillText('-18',0,0);
+    ctx.restore();
   }
   const hero=game.player;
   if(hero.action==='thrust'&&hero.actionTime>0&&game.world.slots[game.world.selected]==='spear') {

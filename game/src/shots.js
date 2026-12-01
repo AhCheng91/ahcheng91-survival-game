@@ -89,8 +89,8 @@ export function stageShot(name,seed,createGame) {
     w.beacon.repaired=true;w.beacon.burning=true;w.beacon.fuel=48;w.beacon.fedNight=2;w.beacon.flicker=.62;
     // Rehearse a real thrust; the wall pair approaches on the posts' own ground line.
     const attacker=makeCreature(w,'wolf',1289,1068);attacker.mode='lunge';attacker.timer=.48;attacker.lungeX=-1;attacker.lungeY=0;attacker.facing=-1;attacker.scale=.8;
-    const prowler=makeCreature(w,'wolf',1115,970);prowler.facing=1;prowler.pose='prowl';
-    const wallPair=[1170,1260].map(x=>{const wolf=makeCreature(w,'wolf',x,919);wolf.facing=-1;wolf.pose='wallProwl';wolf.scale=.8;return wolf;});
+    const prowler=makeCreature(w,'wolf',1078,962);prowler.facing=1;prowler.pose='prowl';
+    const wallPair=[1168,1300].map(x=>{const wolf=makeCreature(w,'wolf',x,921);wolf.facing=-1;wolf.pose='wallProwl';wolf.scale=.82;return wolf;});
     for(const section of w.structures.filter(s=>s.kind==='wall'))section.y=918;
     const wall=w.structures.find(s=>s.kind==='wall'&&s.x===1228);wall.y=918;wall.hp=70;wall.gnawed=true;
     g.camera={x:510,y:500};
@@ -99,8 +99,11 @@ export function stageShot(name,seed,createGame) {
     Object.assign(p,{x:1100,y:1083,facing:1,aim:0,action:'thrust',actionTime:.24,heldTorch:true});
     Object.assign(attacker,{x:1289,y:1068,facing:-1,mode:'lunge',pose:'lunge',impactTick:g.tick-1,impactUntil:g.tick+8,impactX:1272.8,impactY:1029});
     Object.assign(prowler,{x:1115,y:970,facing:1,mode:'prowl'});
-    wallPair.forEach((wolf,i)=>Object.assign(wolf,{x:1170+i*90,y:919,facing:-1,mode:'prowl',pose:'wallProwl',scale:.8,contactShadow:true}));
+    wallPair.forEach((wolf,i)=>Object.assign(wolf,{x:1168+i*132,y:921,facing:-1,mode:'prowl',pose:'wallProwl',scale:.82,contactShadow:true}));
     wall.hit=0;
+    for(const [angle,reach] of [[-1.5,30],[-.95,22],[-.45,34],[.15,26],[.7,31],[1.25,23],[1.9,27],[-2.3,19]]) {
+      w.particles.push({kind:'spark',x:1272.8+Math.cos(angle)*reach*.5,y:1029+Math.sin(angle)*reach*.4,z:10+reach*.3,vx:Math.cos(angle)*reach,vy:Math.sin(angle)*reach*.55,vz:78,life:.9,maxLife:.9,size:2.4,rotation:0,color:angle<0?'#ffd27a':'#ff8a3c'});
+    }
     w.beacon.flicker=.62;
     w.pickups=[{kind:'wood',count:6,x:1048,y:1042,age:0}];
     w.packEyes=[{x:900,y:858,alpha:.48},{x:990,y:795,alpha:.42},{x:1620,y:916,alpha:.50}];
@@ -113,7 +116,9 @@ export function stageShot(name,seed,createGame) {
     g.panel=true;g.craftSelection=3;
     w.inventory.wood=1;w.inventory.axe=0;equip(w,'torch');
     w.beacon.repaired=true;w.beacon.burning=true;w.beacon.fuel=48;w.beacon.fedNight=2;w.beacon.flicker=.58;
-    w.buildScene={x:700,y:560,started:g.tick};
+    const craftFire=w.structures.find(s=>s.kind==='campfire');
+    if(craftFire){craftFire.x=1524;craftFire.y=1060;craftFire.flicker=.62;}
+    w.buildScene={x:698,y:562,started:g.tick};
     p.hearts=3;p.hunger=76;
     g.banner={title:'MAKE A LITTLE LIGHT',subtitle:'',time:UI.bannerTime};
   } else {
