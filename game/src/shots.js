@@ -77,7 +77,7 @@ export function stageShot(name,seed,createGame) {
     w.pickups=[{kind:'wood',count:6,x:1140,y:991,age:0}];
     p.x=920;p.y=1008;p.facing=1;p.aim=-0.16;p.action='chop';p.actionTime=0.23;p.animation=1;
     equip(w,'axe');setPhase(g.clock,'dusk',3,0.56);
-    const front=makeCreature(w,'wolf',1540,1049);front.facing=-1;front.mode='prowl';front.pose='spring';front.scale=1;front.warmRim=true;front.contactShadow=true;front.phase=0.34;
+    const front=makeCreature(w,'wolf',1470,1049);front.facing=-1;front.mode='prowl';front.pose='spring';front.scale=1.18;front.warmRim=true;front.contactShadow=true;front.phase=0.34;
     w.packEyes=[{x:1550,y:827,alpha:.82},{x:1665,y:786,alpha:.68}];
     w.inventory={...w.inventory,wood:18,stone:13,berries:6,axe:1,torch:1,meat:0,cooked:1};w.slots[5]='cooked';
     w.particles=[[18,35,-.6],[26,47,-.2],[43,52,.4],[59,46,.9],[69,34,1.4]].map(([dx,z,rotation],i)=>({kind:'wood',x:tree.x+dx,y:tree.y-5,z,vx:0,vy:0,vz:0,life:.7,maxLife:1,size:2.4+i*.12,rotation,color:i===4?'#e8d4b4':P.cut}));
@@ -132,7 +132,7 @@ export function stageShot(name,seed,createGame) {
     const berries=w.particles.filter(p=>p.kind==='berry');
     for(let i=0;i<Math.min(6,berries.length);i++) {
       const [dx,dy]=berryArc[i],particle=berries[i];
-      Object.assign(particle,{x:bush.x+dx,y:bush.y-20+dy,z:0,vx:0,vy:0,vz:0,life:.85,maxLife:.85,size:3,rotation:(i-2.5)*.18,color:'#c8324a'});
+      Object.assign(particle,{x:bush.x+dx,y:bush.y-20+dy,z:0,vx:0,vy:0,vz:0,life:.85,maxLife:.85,size:4,rotation:(i-2.5)*.18,color:'#c8324a'});
     }
     // Leaves are real gather-effect particles too, rather than painted decoration.
     burst(w,'leaf',bush.x,bush.y-20,3,0.4);

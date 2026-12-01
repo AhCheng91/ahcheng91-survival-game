@@ -22,9 +22,9 @@ function lightPoint(l,project,ground=false) {
   return p;
 }
 
-function groundPools(ctx,l,project) {
+function groundPools(ctx,l,project,phase) {
   const p=lightPoint(l,project,true),s=p.scale||1;
-  const width=(l.kind==='campfire'?72:l.kind==='beacon'?156:42)*s;
+  const width=(l.kind==='campfire'?72:l.kind==='beacon'?156:42)*s*(phase==='night'&&(l.kind==='campfire'||l.kind==='beacon')?1.12:1);
   const patches=l.kind==='beacon'
     ?[[-width*0.34,28*s,width*0.88,-0.38],[-width*0.60,48*s,width*0.52,-0.38]]
     :[[0,4*s,width*1.3/2,0],[-20,20,width*0.75/2,-0.18]];
@@ -32,7 +32,8 @@ function groundPools(ctx,l,project) {
   for(const [dx,dy,r,angle] of patches) {
     ctx.save();ctx.translate(p.x+dx,p.y+dy);ctx.rotate(angle);ctx.scale(1,0.3);
     const glow=ctx.createRadialGradient(0,0,0,0,0,r);
-    glow.addColorStop(0,'rgba(255,166,78,0.30)');glow.addColorStop(0.42,'rgba(255,166,78,0.16)');glow.addColorStop(1,P.clear);
+    const peak=phase==='night'&&(l.kind==='campfire'||l.kind==='beacon')?0.40:0.30;
+    glow.addColorStop(0,`rgba(255,166,78,${peak})`);glow.addColorStop(0.42,`rgba(255,166,78,${peak*0.53})`);glow.addColorStop(1,P.clear);
     ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   ctx.restore();
@@ -152,7 +153,7 @@ export function createLighting() {
   function pools(ctx,game,project) {
     for(const l of game.world.lights) {
       if(l.kind==='lantern'&&game.clock.phase==='day')continue;
-      groundPools(ctx,l,project);
+      groundPools(ctx,l,project,game.clock.phase);
     }
   }
   return {pools,apply:(ctx,game,project)=>gradeFrame(ctx,game,project,veil,painting)};
