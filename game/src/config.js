@@ -88,8 +88,8 @@ export const P = {
   ink: '#241a12', inkSoft: '#40382c', parchment: '#f2e3c4', parchmentShade: '#d6c39a',
   parchmentLight: '#fff3d8', wood: '#4a3020', woodLight: '#725135', woodRim: '#ac8150',
   woodDark: '#322319', rope: '#c8a66b', panelShade: 'rgba(15,19,25,0.36)',
-  grass: '#7fae5e', grassLight: '#9cc775', grassShade: '#5f8a48', grassDeep: '#4d7544',
-  heath: '#acc179', moss: '#648157', mossLight: '#8b9c63', tuft: '#507740',
+   grass: '#5f8a4b', grassLight: '#7ba85c', grassShade: '#47673c', grassDeep: '#395437',
+   heath: '#91aa67', moss: '#648157', mossLight: '#8b9c63', tuft: '#507740',
   dirt: '#c9b58a', dirtLight: '#d9c89c', dirtShade: '#b6a17d', pebble: '#9c9b86',
   pond: '#355f68', pondDeep: '#264e5b', pondRim: '#bac8a3', waterLight: '#91c4bc',
   waterGlint: '#d1e4bf', reed: '#496e48', flower: '#f3de9c', flowerPink: '#d5a6a0',
@@ -105,14 +105,14 @@ export const P = {
   glow: 'rgba(255,158,54,0.36)', glowSoft: 'rgba(255,157,62,0.15)', clear: 'rgba(0,0,0,0)',
   shadow: 'rgba(24,35,35,0.19)', shadowHard: 'rgba(24,29,28,0.29)',
   night: '#1b2136', nightDeep: '#111627', duskGround: '#6d6a4e', pink: '#e9aa8f',
-  wolf: '#232634', wolfShade: '#1b2030', wolfMane: '#b9b2a6', wolfRim: '#8297b8',
-  eyes: '#9ff06a', eyeGlow: 'rgba(159,240,106,0.28)', deer: '#b98b57', deerLight: '#dfbb86',
+   wolf: '#1b1f2c', wolfShade: '#111725', wolfLight: '#2b3147', wolfMane: '#c8bfa8', wolfRim: '#9fb4d8',
+   eyes: '#b6ff6a', eyeGlow: 'rgba(182,255,106,0.40)', deer: '#b98b57', deerLight: '#dfbb86',
   deerShade: '#8d6749', bone: '#e0d7b7', meat: '#bd6350', hide: '#bb8c58',
   heart: '#ce6349', heartLight: '#ed9572', heartEmpty: '#554535',
   hunger: '#bb954b', hungerLight: '#dfbc6b', success: '#64804a', danger: '#b94e3e',
   redEdge: 'rgba(147,36,36,0.36)', white: '#ffffff', black: '#000000',
   titleShade: 'rgba(16,24,34,0.65)', titleVeil: 'rgba(16,24,34,0.25)',
-  lightHole: 'rgba(0,0,0,1)', lightFeather: 'rgba(0,0,0,0.75)', moon: '#e1e4c9', ash: '#ffe0a1',
+   lightHole: 'rgba(0,0,0,1)', lightFeather: 'rgba(0,0,0,0.75)', moon: '#e1e4c9', ash: '#c9d0d2',
 };
 
 // Recipes and their costs are balanced together with regrowth and night length.

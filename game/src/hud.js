@@ -83,12 +83,25 @@ function dial(c,g) {
   text(c,`DAY ${g.clock.day}`,x,y-r-13,16,P.parchment,'center');text(c,g.clock.phase.toUpperCase()+(g.clock.phase==='night'?` ${g.clock.day}`:''),x,y+r+24,13,P.parchment,'center');
 }
 
+export function drawWordmark(c,x,y,size=32,align='left') {
+  c.save();c.font=`${size}px ${FONT.title}`;c.textAlign=align;c.textBaseline='alphabetic';
+  c.lineJoin='round';c.lineWidth=3;c.strokeStyle='#251b1b';c.strokeText('EMBERFALL',x,y+1.5);
+  c.fillStyle='#372322';c.fillText('EMBERFALL',x,y+2);
+  const metal=c.createLinearGradient(0,y-size*0.8,0,y);
+  metal.addColorStop(0,'#ffd38a');metal.addColorStop(0.52,'#f7a957');metal.addColorStop(1,'#e2601f');
+  c.shadowColor='#ff8c34';c.shadowBlur=6;c.lineWidth=1;c.strokeStyle='#ffe9bf';
+  c.strokeText('EMBERFALL',x,y);c.fillStyle=metal;c.fillText('EMBERFALL',x,y);c.shadowBlur=0;
+  c.letterSpacing=`${size*0.075}px`;
+  text(c,'ASH & BEACON',x+(align==='left'?2:0),y+size*0.51,size*0.30,'#edc18b',align);
+  c.letterSpacing='0px';
+  text(c,'keep the beacon burning',x+(align==='left'?2:0),y+size*0.94,size*0.27,P.parchmentShade,align);
+  c.restore();
+}
+
 export function drawHud(c,g) {
   c.save();c.lineCap='round';
   // The title remains part of the illustrated frame, never a floating centre label.
-  c.shadowColor=P.nightDeep;c.shadowBlur=6;
-  text(c,'EMBERFALL',36,55,39,P.parchment,'left',FONT.title);c.shadowBlur=0;
-  text(c,'keep the beacon burning',38,77,12,P.parchmentShade);
+  drawWordmark(c,36,47,32);
   for(let i=0;i<3;i++)heart(c,52+i*36,108,i<g.player.hearts);
   c.fillStyle=P.wood;c.fillRect(37,128,174,20);c.strokeStyle=P.woodRim;c.lineWidth=1;c.strokeRect(37.5,128.5,173,19);
    c.fillStyle=P.woodDark;c.fillRect(40,131,168,14);

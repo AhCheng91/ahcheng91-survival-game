@@ -2,25 +2,40 @@
 import { VIEW, P, SURVIVOR, BUILD } from './config.js';
 import { paintTerrain } from './terrain.js';
 import { createLighting } from './lighting.js';
-import { drawParticles } from './effects.js';
+import { drawParticles, createWeather } from './effects.js';
 import { drawHud, drawIcon, shape, ellipse } from './hud.js';
 import { drawScreens } from './screens.js';
 
-function shadow(c,x,y,rx,ry,phase,height=80) {
+function shadow(c,x,y,rx,ry,phase,height=80,beacon=null) {
   c.save();c.translate(x,y);
-  const dusk=phase==='dusk',length=height*0.44*(dusk?2.6:1);
-  // All standing things share the same upper-left sun, with a separate soft base contact.
+  const dusk=phase==='dusk',length=height*(dusk?0.92:phase==='dawn'?1.5:0.9);
+  // Dusk shadows radiate away from the beacon; low sunlight casts long shadows left.
   if(phase!=='night') {
-    c.fillStyle=dusk?'rgba(38,34,78,0.42)':'rgba(40,60,90,0.16)';
+    const angle=dusk&&beacon?Math.atan2(y-beacon.y,x-beacon.x):-Math.PI+0.13;
+    c.save();c.rotate(angle);
+    c.fillStyle=dusk?'rgba(30,30,66,0.45)':phase==='dawn'?'rgba(79,65,80,0.23)':'rgba(35,59,48,0.23)';
     c.beginPath();c.moveTo(-rx*0.65,0);c.bezierCurveTo(-rx,-ry,rx*0.45,-ry,rx*0.7,0);
-    c.lineTo(length+rx*0.40,length*0.47);c.quadraticCurveTo(length+rx*0.2,length*0.47+ry,length-rx*0.35,length*0.47+ry*0.5);c.closePath();c.fill();
+    c.lineTo(length+rx*0.40,-ry*0.3);c.quadraticCurveTo(length+rx*0.8,0,length-rx*0.35,ry*0.6);c.closePath();c.fill();c.restore();
   }
   const contact=c.createRadialGradient(0,0,1,0,0,rx);
   contact.addColorStop(0,'rgba(10,20,21,0.33)');contact.addColorStop(1,P.clear);
   c.scale(1,ry/rx);c.fillStyle=contact;c.beginPath();c.arc(0,0,rx,0,Math.PI*2);c.fill();c.restore();
 }
 
-function tree(c,n,time,phase) {
+function palisadeShadow(c,s,beacon) {
+  const angle=Math.atan2(s.y-beacon.y,s.x-beacon.x);
+  c.save();c.translate(s.x+Math.cos(angle)*25,s.y+10/c.getTransform().d+Math.sin(angle)*9);
+  c.rotate(angle);c.scale(1,0.15);
+  const fade=c.createRadialGradient(0,0,0,0,0,67);
+  fade.addColorStop(0,'rgba(28,26,54,0.42)');fade.addColorStop(0.45,'rgba(28,26,54,0.30)');fade.addColorStop(1,P.clear);
+  c.fillStyle=fade;c.beginPath();c.arc(0,0,67,0,Math.PI*2);c.fill();c.restore();
+}
+
+function beaconFrame(c,b) {
+  c.translate(b.x,b.y+14/c.getTransform().d);c.scale(1.08*0.92,0.88*0.92);
+}
+
+function tree(c,n,time,phase,far=false) {
   const variant=n.variant%3;
   c.save();c.translate(n.x,n.y);c.scale(n.size*0.88,Math.min(n.size*0.88,variant===1?0.93:1.02));
   const sway=Math.sin(time*1.1+n.id)*0.6+(n.shake>0?Math.sin(n.shake*65)*3:0);
@@ -32,17 +47,30 @@ function tree(c,n,time,phase) {
   const hue=119+(n.id*7%27),light=27+(n.id*3%7);
   const deep=`hsl(${hue},24%,${light-10}%)`,base=`hsl(${hue},25%,${light-3}%)`,top=`hsl(${hue-6},24%,${light+4}%)`;
   const crooked=variant===2;
+  if(!far) {
   shape(c,crooked?'M -17 2 L -7 -21 L -13 -51 L -2 -74 L -24 -98 L -19 -104 L 6 -87 L 22 -119 L 31 -117 L 17 -78 L 2 -48 L 5 -22 L 19 3 L 7 -1 L 2 -9 L -1 2 L -5 -3 Z':'M -18 2 Q -7 -18 -10 -55 L -27 -81 L -21 -85 L -6 -66 L -4 -117 L 8 -117 L 11 -67 L 31 -91 L 35 -86 L 13 -55 Q 8 -18 21 3 L 8 -2 L 3 -10 L -1 3 L -5 -4 Z',P.trunk,P.barkDark,1.4);
   shape(c,crooked?'M -5 -3 L -2 -26 L -7 -48 L 8 -79 L 15 -91 L 6 -64 L -1 -46 L 4 -22 L 7 -4 Z':'M -7 -4 L -4 -70 L 1 -100 L 3 -36 L 5 -7 Z',P.barkLight,null);
   shape(c,'M -17 1 L -26 6 L -15 -5 M 15 0 L 26 5 L 16 -7 M 0 -2 L -3 9',null,P.barkDark,2.2);
   shape(c,'M 7 -17 Q 3 -28 7 -44 M -10 -14 L -7 -28 M -1 -35 L -3 -54',null,P.barkDark,1.1);
   if(n.hits>0){shape(c,'M 8 -24 L -4 -28 L 8 -33 Z',P.cut,P.barkDark,0.8);shape(c,'M 7 -16 L -2 -20 L 8 -24 Z',P.cut,P.barkDark,0.8);if(n.hits>1)shape(c,'M 8 -25 L -10 -30 L -9 -23 L 6 -20 Z',P.cut,P.barkDark,0.8);}
+  }
   // Round oak, tall spire, and a wind-crooked fork: genuinely different outer silhouettes.
   const silhouettes=[
     'M -45 -48 Q -70 -53 -57 -76 Q -72 -95 -50 -110 Q -54 -132 -30 -135 Q -20 -158 0 -147 Q 23 -160 37 -139 Q 62 -142 61 -117 Q 82 -100 64 -82 Q 74 -57 49 -50 Q 33 -31 13 -43 Q -10 -31 -25 -44 Q -36 -38 -45 -48 Z',
     'M -33 -49 Q -52 -52 -43 -73 L -53 -80 Q -40 -90 -39 -106 L -45 -111 Q -30 -123 -28 -143 L -32 -148 Q -12 -154 -3 -182 Q 8 -167 18 -157 L 16 -147 Q 36 -139 31 -121 Q 49 -115 43 -96 L 52 -88 Q 45 -77 39 -74 Q 54 -54 33 -48 Q 15 -37 1 -47 Q -18 -36 -33 -49 Z',
     'M -40 -55 Q -65 -57 -51 -79 Q -61 -99 -40 -107 Q -48 -127 -22 -128 Q -17 -149 5 -143 Q 18 -165 37 -148 Q 62 -151 60 -132 Q 84 -124 67 -106 Q 80 -87 57 -79 Q 46 -60 24 -69 L 9 -59 Q -11 -48 -24 -60 Q -32 -49 -40 -55 Z',
   ];
+  if(far) {
+    const cold=phase==='dusk'||phase==='night';
+    const shade=c.createLinearGradient(0,-90,0,0),lit=c.createLinearGradient(0,-90,0,0);
+    shade.addColorStop(0,cold?'#272d45':'#41604f');shade.addColorStop(1,P.clear);
+    lit.addColorStop(0,cold?'#3a4058':'#5c7a6a');lit.addColorStop(1,P.clear);
+    shape(c,'M -13 3 L -5 -83 L 7 -93 L 10 -4 L 18 5 Z',shade,null);
+    shape(c,silhouettes[variant],shade,null);
+    shape(c,variant===1?'M -32 -117 L -24 -143 L -3 -180 L 19 -151 L 14 -140 L 28 -127 L 11 -119 L -10 -124 Z':'M -48 -108 Q -48 -132 -28 -133 Q -18 -153 1 -143 Q 24 -155 38 -135 Q 64 -136 56 -113 L 30 -100 L 12 -108 L -17 -98 Z',lit,null);
+    if(phase==='night')shape(c,'M -48 -110 Q -48 -132 -27 -133 Q -19 -152 1 -143 Q 23 -155 37 -135',null,'rgba(159,180,216,0.22)',1);
+    c.restore();return;
+  }
   shape(c,silhouettes[variant],base,P.barkDark,1.3);
   shape(c,variant===1?'M -31 -105 Q -39 -128 -23 -138 Q -18 -159 -3 -176 Q 2 -159 14 -149 L 12 -140 Q 30 -134 23 -120 Q 33 -103 17 -100 Q -6 -84 -20 -103 Z':crooked?'M -36 -101 Q -47 -122 -22 -123 Q -14 -143 6 -136 Q 19 -158 36 -143 Q 58 -145 54 -125 Q 68 -116 55 -106 Q 32 -92 17 -104 Q -6 -84 -20 -99 Z':'M -48 -101 Q -49 -124 -28 -128 Q -19 -149 0 -140 Q 21 -152 33 -132 Q 55 -133 54 -113 Q 67 -99 51 -89 Q 27 -76 12 -89 Q -13 -71 -29 -91 Z',top,null);
   // Three irregular interior shade clumps, plus small brush marks that follow the leaf masses.
@@ -96,12 +124,12 @@ function campfire(c,s,time) {
   for(let i=0;i<9;i++) {const a=i/9*Math.PI*2,x=Math.cos(a)*34,y=Math.sin(a)*13;ellipse(c,x,y,9,6,P.rockShade,P.rockDark);ellipse(c,x-1,y-2,7,3.5,P.rock);}
   c.save();c.rotate(0.26);shape(c,'M -30 -7 L 27 -7 L 31 2 L -27 4 Z',P.trunk);ellipse(c,-28,-1,5,5,P.cut,P.barkDark);c.restore();
   c.save();c.rotate(-0.32);shape(c,'M -29 -5 L 26 -5 L 29 4 L -26 5 Z',P.barkLight);ellipse(c,27,0,5,5,P.cut,P.barkDark);c.restore();
-  if(s.fuel>0){c.translate(0,-10);flame(c,47+s.flicker*5,s.flicker);emberPlume(c,time,s.id,65,20);}
+  if(s.fuel>0){c.translate(0,-10);flame(c,47+s.flicker*5,s.flicker);}
   else{ellipse(c,0,-5,17,5,P.woodDark);ellipse(c,-3,-7,4,2,P.flameRed);}
   c.restore();
 }
 
-function palisade(c,s) {
+function palisade(c,s,warm=false) {
   c.save();c.translate(s.x,s.y);c.scale(s.rotation>0?0.65:1,1);
   ellipse(c,0,1,42,8,P.shadowHard);
   for(let i=0;i<3;i++) {
@@ -109,6 +137,8 @@ function palisade(c,s) {
     shape(c,`M ${x-10} 1 L ${x-10} ${-h+12} L ${x} ${-h} L ${x+10} ${-h+12} L ${x+10} 0 Z`,s.hit>0?P.cut:P.woodLight,P.ink,1.6);
     shape(c,`M ${x+3} -2 L ${x+3} ${-h+8} L ${x+9} ${-h+12} L ${x+9} -2 Z`,P.trunk,null);
     shape(c,`M ${x-9} ${-h+13} L ${x} ${-h+1} L ${x+9} ${-h+13} Z`,P.cut,P.barkDark,0.8);
+    if(warm)shape(c,`M ${x-9} ${-h+12} L ${x} ${-h+1} L ${x+9} ${-h+12}`,null,'#ffb066',2.2);
+    shape(c,`M ${x-10} 2 Q ${x} 3 ${x+10} 1`,null,'#302c35',2);
     shape(c,`M ${x-5} -9 Q ${x-1} -24 ${x-4} -37 M ${x+4} -18 L ${x+4} -32`,null,P.barkDark,1);
     ellipse(c,x-1,-26,2.2,4,P.barkDark);
   }
@@ -119,17 +149,17 @@ function palisade(c,s) {
 
 function emberPlume(c,time,id,height,bend) {
   c.save();c.globalCompositeOperation='screen';
-  for(let i=0;i<23;i++) {
-    const t=(i/23+time*0.17+(id||0)*0.031)%1;
+  for(let i=0;i<8;i++) {
+    const t=(i/8+time*0.17+(id||0)*0.031)%1;
     const x=bend*t*t+Math.sin(i*4.7+time*1.5)*12*(1-t),y=-height*t;
-    c.globalAlpha=(1-t)*0.8;c.shadowColor=P.flameOrange;c.shadowBlur=5;
+    c.globalAlpha=(1-t)*0.8;c.shadowColor=P.flameOrange;c.shadowBlur=i===0?3:0;
     shape(c,`M ${x} ${y+4} Q ${x+2} ${y+1} ${x+3} ${y-3}`,null,i%4===0?P.flameCore:P.flameOrange,i%3===0?2:1.2);
   }
   c.restore();
 }
 
 function beacon(c,b,time,phase='day') {
-  c.save();c.translate(b.x,b.y);c.scale(1.08,1.08);
+  c.save();beaconFrame(c,b);
   const stone=phase==='dusk'?'#8d8f9c':P.rock,stoneLight=phase==='dusk'?'#b8bcc7':P.rockLight,stoneShade=phase==='dusk'?'#656b7b':P.rockShade;
   if(b.burning) {
     const glow=c.createRadialGradient(0,-183,5,0,-183,112);
@@ -163,51 +193,65 @@ function beacon(c,b,time,phase='day') {
   shape(c,'M -72 2 L -82 -12 L -74 -28 L -60 -26 L -51 -5 Z M 55 4 L 59 -22 L 79 -20 L 87 -5 L 80 6 Z',P.rock,P.rockDark,1.6);
   shape(c,'M -81 -12 L -74 -27 L -60 -25 L -67 -13 Z M 59 -22 L 78 -20 L 70 -13 L 59 -13 Z',stoneLight,null);
   shape(c,'M -56 4 Q -31 -4 -16 2 L -19 9 L -44 13 Z',P.moss,null);
-  if(b.burning){c.save();c.translate(0,-166);ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,67+b.flicker*8,b.flicker);emberPlume(c,time,17,120,43);c.restore();}
+  if(b.burning){c.save();c.translate(0,-166);ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,59+b.flicker*8,b.flicker);c.restore();}
+  if(b.burning)shape(c,'M -68 -8 L -55 -22 L -47 -149 L -55 -162 L -57 -175',null,'#ffb066',2.8);
   c.restore();
 }
 
 function wanderer(c,p,w,time) {
   const speed=Math.hypot(p.vx,p.vy),frame=Math.floor(p.animation)%4;
   const moving=speed>12,step=moving?[0,4,0,-4][frame]:0,bob=moving?[0,-2,0,-2][frame]:Math.sin(time*2)*0.6;
-  c.save();c.translate(p.x,p.y);c.scale(SURVIVOR.scale*p.facing,SURVIVOR.scale);
+  c.save();c.translate(p.x,p.y);c.scale(SURVIVOR.scale*p.facing,SURVIVOR.scale*1.10);
   if(p.roll>0){c.translate(0,-11);c.rotate(p.roll*12*p.facing);}
   if(p.invulnerable>0&&p.roll===0)c.globalAlpha=0.8+Math.sin(time*30)*0.2;
-  const sway=Math.sin(time*2.6)*2+(moving?4:0);
+  const sway=Math.sin(time*2.6)*3+(moving?4:0);
   // Scarf tails sit behind the silhouette and lean into the walk.
-  shape(c,`M -10 -38 Q -28 ${-39+sway} -34 ${-27+sway} L -43 ${-28+sway} L -38 ${-33+sway} Q -26 ${-49+sway} -9 -43 Z`,P.scarf,P.ink,1);
-  shape(c,`M -8 -39 Q -24 ${-32+sway} -28 ${-18+sway} L -37 ${-20+sway} L -32 ${-24+sway} Q -23 -44 -10 -44 Z`,P.scarfLight,P.ink,1);
+  shape(c,`M -11 -35 C -28 -36 -35 ${-26+sway} -47 ${-24+sway} L -51 ${-16+sway} Q -30 ${-17+sway} -12 -31 Z`,P.scarf,P.ink,1);
+  shape(c,`M -12 -34 C -29 -31 -32 ${-16+sway} -39 ${-10+sway} L -45 ${-7+sway} Q -44 ${-25+sway} -15 -38 Z`,P.scarf,P.ink,1);
+  shape(c,`M -16 -34 Q -34 -31 -46 ${-21+sway} M -17 -33 Q -35 -24 -40 ${-10+sway}`,null,P.scarfLight,1);
+  ellipse(c,-21,3,15,4,'rgba(255,154,46,0.14)');
   shape(c,`M -12 -14 L -12 ${-2+step} Q -19 ${3+step} -14 ${5+step} L -2 ${5+step} L -3 -14 Z`,P.boot,P.ink,1.4);
   shape(c,`M 4 -14 L 3 ${-2-step} Q 0 ${4-step} 5 ${5-step} L 16 ${4-step} L 13 ${-2-step} L 12 -15 Z`,P.boot,P.ink,1.4);
   shape(c,`M -13 ${2+step} L -4 ${2+step} M 5 ${2-step} L 13 ${1-step}`,null,P.bootLight,1.5);
+  shape(c,`M 9 ${-1-step} Q 14 ${-1-step} 15 ${3-step}`,null,'#ffb066',1.5);
   c.translate(0,bob);
   // A short asymmetric cloak with a visible fold and ragged hem.
   shape(c,'M -14 -42 Q -25 -28 -23 -11 L -18 -7 L -13 -10 L -9 -5 L -3 -8 L 2 -4 L 7 -9 L 15 -6 L 22 -13 Q 15 -35 11 -43 Z',P.teal,P.ink,1.6);
-  shape(c,'M -10 -40 Q -6 -18 -2 -9 L 4 -7 L 7 -11 Q 2 -28 0 -42 Z',P.tealLight,null);
+  shape(c,'M -9 -41 Q 1 -34 5 -29 Q 4 -19 10 -10 L 15 -8 L 19 -13 Q 10 -28 9 -40 Z',P.tealLight,null);
+  shape(c,'M -4 -34 Q 6 -28 10 -27 M -4 -32 Q 0 -18 2 -12',null,P.tealDark,1.1);
   shape(c,'M -15 -38 Q -19 -21 -20 -14 M 15 -21 L 17 -14',null,P.tealRim,1.5);
   shape(c,'M -18 -38 Q -25 -26 -20 -21 L -15 -22 L -10 -34 Z',P.tealDark,P.ink,1);
-  // Hood, pale inset face, and a pointed fold that catches the dusk key light.
+  // A deep hood opening: the light catches cloth and two glints, never a pale face disc.
   shape(c,'M -20 -43 C -26 -57 -15 -66 -9 -72 L 4 -77 Q 23 -63 20 -46 L 12 -37 L -9 -37 Z',P.teal,P.ink,1.7);
   shape(c,'M -9 -71 L 4 -77 Q 18 -65 18 -53 L 11 -47 Q 7 -64 -9 -71 Z',P.tealLight,null);
   shape(c,'M -11 -56 Q 0 -65 13 -54 L 15 -44 Q 6 -35 -5 -41 L -12 -46 Z',P.tealDark,P.ink,1);
-  shape(c,'M -7 -54 Q 0 -59 10 -52 L 13 -43 Q 6 -37 -3 -43 Z',P.skin,null);
-  shape(c,'M 10 -51 L 13 -44 L 7 -43',null,P.faceShade,1);
-  ellipse(c,-1,-49,1.25,1.8,P.ink);ellipse(c,8,-48,1.2,1.6,P.ink);
-  shape(c,'M -14 -41 Q -1 -35 14 -41 L 14 -35 Q 1 -31 -14 -36 Z',P.scarf,P.ink,1);shape(c,'M -12 -39 Q 1 -34 12 -38',null,P.scarfLight,1.4);
+  const hood=c.createRadialGradient(-3,-53,1,3,-48,15);hood.addColorStop(0,'#0d1c1b');hood.addColorStop(1,'#16302e');
+  shape(c,'M -8 -55 Q 1 -61 11 -52 L 13 -44 Q 4 -39 -4 -43 L -9 -48 Z',hood,null);
+  shape(c,'M 2 -51 Q 0 -47 2 -44 L 4 -44',null,'#2a4a45',0.9);
+  ellipse(c,-3.5,-49.3,2,1.25,'#e8dcc0');ellipse(c,7,-48.8,1.9,1.25,'#e8dcc0');
+  ellipse(c,-3.1,-49.3,0.3,0.3,'#0d1c1b');ellipse(c,7.4,-48.8,0.3,0.3,'#0d1c1b');
+  shape(c,'M 4 -75 Q 23 -62 20 -49 L 14 -40 M 12 -35 Q 18 -33 20 -25',null,'#ffb066',1.6);
+  shape(c,'M -13 -34 Q 0 -31 12 -35 L 12 -31 Q 0 -28 -13 -31 Z',P.scarf,P.ink,1);shape(c,'M -11 -33 Q 0 -30 10 -33',null,P.scarfLight,1);
   // Hanging lantern, including its handle, clear glass, wick, and swinging warm centre.
   c.save();c.translate(-20,-23);c.rotate(Math.sin(time*3)*0.12+(moving?Math.sin(p.animation)*0.16:0));
   c.save();c.globalCompositeOperation='lighter';const glow=c.createRadialGradient(0,11,1,0,11,19);glow.addColorStop(0,'rgba(255,174,65,0.5)');glow.addColorStop(1,P.clear);c.fillStyle=glow;c.fillRect(-19,-8,38,38);c.restore();
-  shape(c,'M -4 4 Q -5 -4 0 -4 Q 5 -4 4 4',null,P.ink,1.5);shape(c,'M -6 4 L 6 4 L 7 18 L -7 18 Z',P.flameOrange,P.ink,1.2);shape(c,'M -3 6 L 3 6 L 4 15 L -4 15 Z',P.flameCore,null);shape(c,'M -7 18 L 7 18 M -6 3 L 6 3',null,P.wood,2);c.restore();
+  shape(c,'M -4 4 Q -5 -4 0 -4 Q 5 -4 4 4',null,P.ink,1.5);shape(c,'M -6 4 L 6 4 L 7 18 L -7 18 Z','#ff9a2e',P.ink,1.2);shape(c,'M -3 6 L 3 6 L 4 15 L -4 15 Z','#ffd27a',null);shape(c,'M -7 18 L 7 18 M -6 3 L 6 3',null,P.wood,2);shape(c,'M -4 7 L -4 14',null,'#fff0b9',0.8);c.restore();
   const tool=w.slots[w.selected];
   const action=p.actionTime>0?Math.min(2,Math.floor((1-p.actionTime/SURVIVOR.actionTime)*3)):-1;
+  // Shoulder to elbow to forearm: the elbow breaks the cloak's outline, and a cuff cups the grip.
+  shape(c,'M 10 -40 Q 18 -41 22 -34 L 20 -25 L 29 -29 L 32 -24 L 20 -18 Q 15 -19 14 -25 L 10 -33 Z',P.tealDark,P.ink,1.2);
+  shape(c,'M 13 -38 Q 18 -39 20 -33 L 18 -25 L 23 -24',null,P.tealLight,2);
+  shape(c,'M 25 -29 L 30 -30 L 33 -23 L 28 -21 Z',P.scarf,P.ink,0.8);
+  shape(c,'M 13 -39 Q 20 -39 22 -33',null,'#ffb066',1.6);
   c.save();c.translate(15,-31);
   if(tool==='spear'&&w.inventory.spear>0) {
     const thrust=p.action==='thrust'&&p.actionTime>0?(action<2?17:5):0;
     c.translate(thrust,0);shape(c,'M -12 2 L 57 -5 L 58 -1 L -11 6 Z',P.barkLight,P.ink,1.2);shape(c,'M 75 -5 L 56 -11 L 51 -3 L 58 2 Z',P.metal,P.ink,1.3);shape(c,'M 75 -5 L 51 -3 L 58 2 Z',P.metalShade,null);
-    shape(c,'M -2 1 L 3 -1 L 7 4 L 3 8 L -2 6 Z',P.skin,P.ink,1);
+    shape(c,'M -2 1 Q 4 -2 7 1 L 8 5 L 5 8 L -2 7 L -4 4 Z',P.bootLight,P.ink,1);
   } else if(tool==='axe'&&w.inventory.axe>0) {
     // The bent arm and entire swing stay outside the hood's right edge.
-    shape(c,'M -3 -3 Q 6 -4 14 0 L 16 6 L 10 9 L 0 4 Z',P.tealDark,P.ink,1);
+    shape(c,'M 0 -5 L 7 -9 L 14 -5 L 17 3 L 12 7 L 7 2 L 2 1 Z',P.teal,P.ink,1);
+    shape(c,'M 10 -4 L 15 -6 L 19 1 L 14 5 Z',P.scarf,P.ink,0.7);
     c.translate(13,3);
     if(action===1)shape(c,'M 8 -34 Q 35 -23 32 6 M 12 -38 Q 40 -25 37 8',null,'rgba(255,206,144,0.25)',2);
     c.rotate(action<0?0.35:[0.35,1.55,2.0][action]);
@@ -216,7 +260,7 @@ function wanderer(c,p,w,time) {
     shape(c,'M -3 -23 L 9 -27 L 8 -23 L -3 -19 Z','#5c6573',null);
     shape(c,'M 9 -27 Q 8 -20 16 -15',null,'#eef2f4',2);
     shape(c,'M -2 -17 L 3 -16 M -2 -13 L 3 -12',null,P.rope,1.3);
-    shape(c,'M -5 -3 L 2 -5 L 6 0 L 2 5 L -4 4 Z',P.skin,P.ink,1);
+    shape(c,'M -5 -3 Q 1 -6 5 -3 L 6 0 L 3 5 L -4 4 L -6 1 Z',P.bootLight,P.ink,1);
   } else if(tool==='torch'&&w.inventory.torch>0) {
     shape(c,'M -2 12 L -3 -21 L 3 -21 L 3 12 Z',P.barkLight,P.ink,1.3);c.save();c.translate(0,-23);flame(c,22,0.4+Math.sin(time*12)*0.15);c.restore();ellipse(c,0,0,4,5,P.skin,P.ink);
   } else {shape(c,'M 0 -3 Q 15 -9 18 -4 L 16 1 L 7 2 L 1 7 Z',P.skin,P.ink,1);}
@@ -228,67 +272,57 @@ function wanderer(c,p,w,time) {
 }
 
 function wolf(c,w,time,eyesOnly=false,fireRim=0) {
-  const lunge=w.mode==='lunge',scale=(w.scale||1)*(lunge?1.12:1),walk=Math.sin(w.phase*6);
-  c.save();c.translate(w.x,w.y);c.scale(w.facing*scale,scale);
-  const bob=lunge?-9:Math.abs(walk)*1.2;
-  c.translate(0,bob);
+  const lunge=w.mode==='lunge',scale=(w.scale||1)*(lunge?1.12:1),walk=Math.sin(w.phase*6),stride=walk*5;
+  c.save();c.translate(w.x,w.y);c.scale(w.facing*scale,scale);c.translate(0,lunge?-9:Math.abs(walk)*1.2);
   if(!eyesOnly) {
-    const dark=P.wolf,stride=walk*5;
+    if(lunge)shape(c,'M -72 -4 Q -64 -22 -48 -24',null,'rgba(211,223,239,0.65)',2);
+    // Far legs precede the level back. Elbows bend forward; the hocks break backward.
+    shape(c,lunge?'M -20 -20 L -35 -11 L -47 -9 L -55 -3 L -49 -3 L -43 -6 L -31 -7 L -14 -17 Z':`M -24 -22 L ${-32-stride} -9 L ${-25-stride} -4 L ${-25-stride} 7 L ${-18-stride} 7 L ${-20-stride} 4 L ${-21-stride} -5 L -14 -19 Z`,P.wolfShade,P.nightDeep,1);
+    shape(c,lunge?'M 12 -23 L 24 -17 L 42 -14 L 49 -8 L 43 -7 L 38 -11 L 22 -11 L 9 -17 Z':`M 10 -24 L ${16+stride} -12 L ${12+stride} 6 L ${20+stride} 6 L ${20+stride} 3 L ${17+stride} 2 L ${22+stride} -12 L 18 -25 Z`,P.wolfShade,P.nightDeep,1);
+    // One hanging curve of tail, a long almost level spine, a tucked abdomen and deep chest.
+    shape(c,'M -27 -30 Q -42 -27 -43 -12 Q -43 -3 -51 -2 Q -45 5 -39 -2 Q -33 -9 -33 -20 L -23 -24 Z',P.wolf,P.nightDeep,1);
+    shape(c,'M -31 -28 Q -28 -34 -18 -34 L 9 -35 L 18 -38 L 26 -32 L 29 -21 L 24 -10 L 17 -9 L 8 -22 Q -3 -24 -14 -18 L -25 -17 L -31 -22 Z',P.wolf,P.wolfShade,1.2);
+    shape(c,'M -28 -30 Q -15 -34 9 -33 L 18 -36 L 24 -30 L 19 -26 L -3 -28 L -22 -25 Z',P.wolfLight,null);
+    shape(c,lunge?'M -24 -21 L -14 -18 L -32 -7 L -47 0 L -55 1 L -54 -3 L -44 -6 L -30 -15 Z':`M -25 -22 L -15 -19 L ${-9+stride} -9 L ${-19+stride} 4 L ${-19+stride} 8 L ${-9+stride} 8 L ${-8+stride} 5 L ${-14+stride} 3 L ${-4+stride} -10 L -13 -23 Z`,P.wolf,P.wolfLight,1);
+    shape(c,lunge?'M 18 -24 L 25 -22 L 32 -14 L 49 -8 L 57 -6 L 57 -2 L 48 -3 L 28 -9 L 18 -17 Z':`M 18 -24 L 26 -23 L ${23-stride} -10 L ${28-stride} 4 L ${35-stride} 6 L ${34-stride} 9 L ${24-stride} 8 L ${17-stride} -10 Z`,P.wolf,P.wolfLight,1);
+    // The mane is an uneven fall of pale fur over the shoulder and full chest.
+    if(!w.silhouette)shape(c,'M 6 -34 L 14 -39 L 16 -35 L 21 -37 L 23 -32 L 29 -29 L 27 -23 L 29 -19 L 25 -16 L 24 -10 L 20 -12 L 19 -8 L 15 -17 L 12 -24 L 7 -27 L 11 -29 Z',P.wolfMane,null);
+    // The skull is carried low and forward of the shoulders; two upright ears, long narrow muzzle.
+    shape(c,'M 24 -28 L 27 -43 L 33 -32 L 39 -41 L 42 -28 L 47 -25 L 60 -22 L 63 -19 L 60 -15 L 47 -16 L 38 -20 L 31 -19 L 25 -22 Z',P.wolf,P.wolfLight,1);
+    shape(c,'M 29 -38 L 32 -32 L 29 -33 Z M 39 -36 L 40 -29 L 36 -31 Z',P.wolfLight,null);
+    shape(c,'M 35 -27 Q 40 -31 46 -25 L 56 -22 L 45 -22 L 37 -23 Z',P.wolfLight,null);
     if(lunge) {
-      // A low leap line and dust fan point back to the take-off, opposite the muzzle.
-      c.save();c.globalAlpha=0.52;
-      shape(c,'M -65 0 Q -42 -21 -13 -23 M -60 6 Q -36 -9 -22 -9',null,'#9cabc2',1.3);
-      for(let i=0;i<8;i++) {
-        const dx=-43-i*3.8,dy=12-Math.sin(i*1.7)*5;
-        ellipse(c,dx,dy,2.3+i%3,1.1+i%2,'#b7b19d');
-      }
-      c.restore();
-    }
-    // Four thin, jointed limbs; the far pair is drawn first in the darker pigment.
-    const farHind=lunge?'M -22 -19 L -29 -9 L -15 -5 L -11 0 L -17 1 L -21 -3 L -35 -6 L -29 -23 Z':`M -22 -20 L ${-28-stride} -9 L ${-24-stride} 5 L ${-18-stride} 6 L ${-18-stride} 3 L ${-21-stride} 2 L ${-21-stride} -8 L -15 -17 Z`;
-    const farFront=lunge?'M 10 -20 L 17 -20 L 21 -11 L 32 -6 L 36 -1 L 30 1 L 25 -4 L 17 -6 L 11 -12 Z':`M 10 -22 L ${16+stride} -10 L ${10+stride} 5 L ${17+stride} 6 L ${19+stride} 3 L ${15+stride} 2 L ${21+stride} -10 L 17 -23 Z`;
-    shape(c,farHind,P.wolfShade,P.nightDeep,1);shape(c,farFront,P.wolfShade,P.nightDeep,1);
-    // The tail hangs from the rump with a small hooked tip, rather than a beetle's spike.
-    shape(c,'M -25 -28 Q -39 -22 -40 -10 Q -41 -2 -47 -7 Q -45 4 -39 0 Q -32 -7 -32 -17 L -23 -22 Z',dark,P.nightDeep,1);
-    // Long back, tucked waist and substantially deeper shoulder/chest.
-    shape(c,'M -29 -28 Q -24 -35 -12 -34 L 4 -34 L 12 -38 L 18 -35 L 24 -29 L 25 -19 L 19 -9 L 11 -10 L 4 -18 Q -4 -23 -12 -19 L -24 -16 L -30 -21 Z',dark,P.wolfShade,1.3);
-    if(!w.silhouette) {
-      shape(c,'M 2 -34 L 10 -40 L 12 -35 L 17 -38 L 19 -32 L 25 -28 L 21 -23 L 22 -15 L 18 -9 L 14 -13 L 11 -20 L 6 -25 L 8 -28 Z',P.wolfMane,null);
-      shape(c,'M 14 -30 L 23 -27 L 20 -18 L 18 -13 L 14 -21 Z','#d0c5ae',null);
-    }
-    const nearHind=lunge?'M -22 -19 L -13 -15 L -30 -4 L -40 6 L -46 6 L -43 2 L -34 -6 L -20 -18 Z':`M -24 -20 L -15 -18 L ${-12+stride} -9 L ${-20+stride} 6 L ${-12+stride} 7 L ${-10+stride} 4 L ${-15+stride} 3 L ${-6+stride} -10 L -13 -21 Z`;
-    const nearFront=lunge?'M 16 -20 L 22 -18 L 31 -9 L 43 -5 L 48 0 L 42 2 L 37 -2 L 28 -4 L 19 -11 Z':`M 15 -20 L 21 -20 L ${20-stride} -9 L ${24-stride} 5 L ${32-stride} 6 L ${32-stride} 3 L ${27-stride} 2 L ${25-stride} -10 L 23 -25 Z`;
-    shape(c,nearHind,dark,P.wolfShade,1.2);shape(c,nearFront,dark,P.wolfShade,1.2);
-    // Both ears are pointed; the long nose and eye line sit below the shoulders.
-    shape(c,'M 18 -29 L 21 -43 L 28 -34 L 34 -40 L 37 -28 L 41 -24 L 49 -22 L 50 -18 L 46 -15 L 35 -16 L 28 -20 L 22 -20 L 17 -24 Z',dark,P.wolfShade,1.2);
-    shape(c,'M 22 -39 L 26 -33 L 22 -34 Z M 33 -36 L 35 -29 L 31 -31 Z',P.wolfRim,null);
-    if(lunge) {
-      shape(c,'M 30 -19 L 47 -17 L 44 -9 L 35 -10 L 28 -15 Z',P.nightDeep,P.wolfShade,0.9);
-      shape(c,'M 31 -13 L 37 -10 L 45 -12 L 44 -8 L 35 -8 L 28 -14 Z',dark,P.wolfShade,0.9);
-      shape(c,'M 35 -18 L 37 -14 L 38 -18 Z M 43 -17 L 44 -13 L 46 -17 Z',P.bone,null);
-    } else shape(c,'M 33 -16 L 46 -17',null,P.nightDeep,1);
-    ellipse(c,49,-21,2.1,1.5,P.nightDeep);
-    shape(c,'M -25 -30 Q -17 -35 -6 -33 L 4 -34 M 20 -40 L 24 -34 M 35 -27 L 46 -23',null,P.wolfRim,1.2);
+      shape(c,'M 43 -17 L 60 -17 L 56 -10 L 46 -11 L 39 -16 Z',P.nightDeep,null);
+      shape(c,'M 41 -14 L 48 -11 L 58 -12 L 55 -7 L 46 -9 L 39 -15 Z',P.wolf,P.wolfLight,0.8);
+      shape(c,'M 46 -17 L 48 -13 L 49 -17 Z M 56 -17 L 56 -13 L 59 -17 Z',P.bone,null);
+    } else shape(c,'M 45 -16 L 60 -17',null,P.nightDeep,1);
+    ellipse(c,61,-20,2.6,1.8,P.nightDeep);
   } else {
-    // A cold silhouette rim survives the warm ground light without recolouring the coat.
-    c.save();c.globalAlpha=w.silhouette?0.5:0.7+fireRim*0.2;
-    shape(c,'M -26 -30 Q -16 -35 -6 -33 L 4 -34 M 20 -40 L 24 -34 M 35 -27 L 46 -23',null,P.wolfRim,1.1);c.restore();
-    c.shadowColor=P.eyes;c.shadowBlur=3;
-    ellipse(c,31,-26,1.8,1.4,P.eyes);ellipse(c,37,-24.5,1.45,1.25,P.eyes);c.shadowBlur=0;
-    ellipse(c,30.5,-26.3,0.55,0.55,'#e9ffd1');ellipse(c,36.6,-24.8,0.5,0.5,'#e9ffd1');
+    c.globalAlpha=0.85;
+    if(!w.silhouette)shape(c,'M -28 -32 Q -18 -35 8 -35 L 15 -38 M 27 -42 L 31 -34 M 38 -40 L 41 -29 M -32 -25 Q -40 -19 -40 -11',null,P.wolfRim,1.5);
+    if(fireRim>0&&!w.silhouette) {
+      c.globalAlpha=Math.min(0.85,fireRim+0.22);
+      shape(c,'M 27 -25 L 25 -16 L 21 -10 M 43 -17 L 59 -16',null,'#ffb066',1.5);
+    }
+    c.globalAlpha=1;c.shadowColor=P.eyes;c.shadowBlur=4;
+    ellipse(c,38,-26,1.8,1.25,P.eyes);ellipse(c,44,-24.7,1.45,1.15,P.eyes);c.shadowBlur=0;
+    ellipse(c,38,-26,0.55,0.7,'#f3ffe5');ellipse(c,44,-24.7,0.5,0.6,'#f3ffe5');
   }
   c.restore();
 }
 
 function deer(c,d,time) {
-  c.save();c.translate(d.x,d.y);c.scale(d.facing*1.08,1.08);
+  c.save();c.translate(d.x,d.y);c.scale(d.facing*1.24,1.24);
   const walk=Math.hypot(d.vx,d.vy)>5?Math.sin(d.phase*6)*4:0;
   shape(c,`M -21 -21 L -23 ${-1+walk} L -28 ${2+walk} L -21 ${3+walk} L -13 -17 M 16 -22 L 15 ${-1-walk} L 20 ${3-walk} L 24 ${2-walk} L 22 -21`,P.deerShade,P.barkDark,1.2);
   shape(c,'M -29 -26 Q -20 -38 0 -34 L 23 -30 L 31 -50 L 38 -48 L 33 -21 Q 17 -7 -4 -13 L -26 -14 Z',P.deer,P.barkDark,1.5);
   shape(c,'M -29 -26 Q -19 -32 -15 -25 L -15 -14 L -26 -14 Z',P.deerLight,null);
+  shape(c,'M -28 -26 L -38 -33 L -36 -24 L -27 -21 Z',P.bone,P.barkDark,0.8);
   shape(c,'M -22 -18 L -13 -16 L -13 -2 L -8 2 L -10 4 L -17 4 L -19 -10 M 17 -20 L 22 -18 L 27 0 L 31 2 L 30 5 L 23 4 L 16 -12',P.deer,P.barkDark,1.2);
   shape(c,'M 30 -51 L 24 -64 L 30 -60 L 35 -51 L 40 -63 L 43 -66 L 43 -54 L 38 -47 L 49 -44 L 50 -38 L 40 -36 L 31 -40 Z',P.deer,P.barkDark,1.1);
   shape(c,'M 32 -55 L 27 -70 L 28 -79 M 29 -68 L 20 -74 L 18 -80 M 39 -56 L 43 -73 L 40 -81 M 43 -69 L 51 -75 L 53 -82',null,P.bone,2);
+  shape(c,'M 30 -41 L 34 -38 L 36 -24 L 31 -20 Z',P.bone,null);
+  shape(c,'M -18 -32 Q -1 -36 17 -31 L 25 -43',null,'#efd19a',1.5);
   ellipse(c,41,-45,1.5,1.6,P.ink);ellipse(c,49,-40,2,1.6,P.barkDark);c.restore();
 }
 
@@ -296,7 +330,22 @@ function torch(c,s) {
   c.save();c.translate(s.x,s.y);shape(c,'M -3 0 L -3 -43 L 3 -43 L 3 0 Z',P.barkLight,P.ink,1.5);c.translate(0,-43);flame(c,27,s.flicker);c.restore();
 }
 
-function foreground(c,g,project) {
+function createFringe(dark) {
+  const canvas=document.createElement('canvas');canvas.width=1280;canvas.height=110;
+  const c=canvas.getContext('2d'),blades=new Path2D(),stems=new Path2D();c.translate(0,-610);
+  for(let i=0;i<62;i++) {
+    const x=i*22+Math.sin(i*8)*9,h=22+(Math.sin(i*3.7)+1)*28;
+    blades.addPath(new Path2D(`M ${x-5} 724 Q ${x+2} ${718-h*0.6} ${x-14} ${720-h} Q ${x+5} ${717-h*0.5} ${x+5} 720 Q ${x+9} ${705-h*0.5} ${x+20} ${709-h} L ${x+10} 724 Z`));
+  }
+  for(const x of [215,1024]) {
+    stems.moveTo(x,727);stems.quadraticCurveTo(x+5,676,x-13,637);
+    for(let n=0;n<6;n++){blades.moveTo(x-13+(n%2?4:-3)+4,636+n*5);blades.ellipse(x-13+(n%2?4:-3),636+n*5,4,2.5,0,0,Math.PI*2);}
+  }
+  c.filter='blur(1.2px)';c.fillStyle=c.strokeStyle=dark;c.lineWidth=2.5;c.fill(blades);c.stroke(stems);
+  return canvas;
+}
+
+function foreground(c,g,project,fringe) {
   const player=project(g.player),safe=new Path2D();safe.rect(0,0,VIEW.width,VIEW.height);
   safe.ellipse(player.x,player.y-55,94,115,0,0,Math.PI*2);
   c.save();c.clip(safe,'evenodd');
@@ -307,52 +356,69 @@ function foreground(c,g,project) {
     shape(c,'M -59 -105 Q -62 -128 -38 -133 Q -32 -156 -10 -148 M 10 -155 Q 30 -164 43 -144 M -55 -69 Q -65 -83 -55 -93',null,'rgba(74,96,65,0.24)',1.3);
     shape(c,'M -26 -84 Q -10 -95 2 -83 M 28 -115 Q 44 -119 49 -108 M 21 -44 Q 38 -54 46 -44',null,'rgba(3,12,14,0.32)',2.5);c.restore();
   }
-  // A non-repeating screen-edge fringe, kept below the action and behind the control plate.
-  for(let i=0;i<102;i++) {
-    const x=i*13+Math.sin(i*8)*5,h=12+(Math.sin(i*3.7)+1)*13;
-    shape(c,`M ${x-5} 724 Q ${x+2} ${718-h*0.6} ${x-7} ${720-h} Q ${x+5} ${717-h*0.5} ${x+5} 720 Q ${x+9} ${705-h*0.5} ${x+16} ${709-h} L ${x+10} 724 Z`,'rgba(12,26,20,0.85)',null);
-  }
+  // The defocus is baked once, not re-filtered blade by blade during the game loop.
+  c.drawImage(fringe,0,610);
   c.restore();
+}
+
+function distanceAir(c,g) {
+  const phase=g.clock.phase,cold=phase==='dusk'||phase==='night';
+  // Two broad distant tree tones, without leaf marks, bark or fruit.
+  for(let row=0;row<2;row++) {
+    const bottom=220+row*35,tone=cold?(row?'rgba(32,42,57,0.45)':'rgba(61,66,91,0.48)'):(row?'rgba(65,96,79,0.36)':'rgba(92,122,106,0.40)');
+    const haze=c.createLinearGradient(0,bottom-90,0,bottom);haze.addColorStop(0,tone);haze.addColorStop(1,P.clear);c.fillStyle=haze;
+    c.beginPath();c.moveTo(0,158+row*45);
+    for(let i=0;i<=28;i++) {
+      const x=i*48,y=111+row*38+Math.sin(i*4.7+row)*14;
+      c.lineTo(x-18,y+14);c.quadraticCurveTo(x-28,y-9,x-10,y-16);c.quadraticCurveTo(x-5,y-40,x+9,y-26);c.quadraticCurveTo(x+29,y-28,x+23,y-5);c.lineTo(x+38,y+16);
+    }
+    c.lineTo(1280,bottom);c.lineTo(0,bottom);c.closePath();c.fill();
+  }
 }
 
 export function createRenderer(canvas,seed) {
   canvas.width=VIEW.width;canvas.height=VIEW.height;
-  const c=canvas.getContext('2d',{alpha:false}),terrain=paintTerrain(seed),lighting=createLighting();
+  const c=canvas.getContext('2d',{alpha:false}),terrain=paintTerrain(seed),lighting=createLighting(),weather=createWeather(seed),fringe=createFringe('#10201e'),nightFringe=createFringe('#0b1221');
   const actors=document.createElement('canvas'),rim=document.createElement('canvas');
   actors.width=rim.width=VIEW.width;actors.height=rim.height=VIEW.height;
   const a=actors.getContext('2d'),r=rim.getContext('2d');
   function draw(g) {
     const time=g.tick*VIEW.step;
     const shakeX=Math.sin(g.tick*2.31)*g.shake,shakeY=Math.cos(g.tick*1.73)*g.shake*0.5;
-    const zoom=g.camera.zoom||1,ox=-g.camera.x*zoom+(1-zoom)*640+shakeX,oy=-g.camera.y*zoom+(1-zoom)*360+shakeY;
-    const project=p=>({x:p.x*zoom+ox,y:p.y*zoom+oy,scale:zoom});
+    // A shallow stage lens spaces the ground in depth while the actors remain upright billboards.
+    // This is a camera-only reframe: the rehearsed tableau coordinates and seeds are untouched.
+    const hero=g.shot==='cover'||g.shot==='title',zoom=hero?1.38:g.camera.zoom||1,groundZoom=hero?1:zoom;
+    const ox=hero?-g.camera.x-80+shakeX:-g.camera.x*zoom+(1-zoom)*640+shakeX,oy=-g.camera.y*zoom+(1-zoom)*360+shakeY;
+    const project=p=>({x:p.x*groundZoom+ox,y:p.y*zoom+oy,scale:zoom});
     c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.lineCap='round';c.lineJoin='round';
     c.fillStyle=P.grass;c.fillRect(0,0,VIEW.width,VIEW.height);
-    c.save();c.setTransform(zoom,0,0,zoom,ox,oy);c.drawImage(terrain,0,0);c.restore();
+    c.save();c.setTransform(groundZoom,0,0,zoom,ox,oy);c.drawImage(terrain,0,0);c.restore();
     const visible=p=>{const v=project(p);return v.x>-180&&v.x<VIEW.width+180&&v.y>-20&&v.y<VIEW.height+210;};
     const nodes=g.world.nodes.filter(visible),structures=g.world.structures.filter(visible),creatures=g.world.creatures.filter(visible);
-    c.save();c.setTransform(zoom,0,0,zoom,ox,oy);
+    c.save();c.setTransform(groundZoom,0,0,zoom,ox,oy);
     const phase=g.clock.phase;
-    for(const n of nodes)shadow(c,n.x,n.y,n.kind==='tree'?43*n.size:32,n.kind==='tree'?14:9,phase,n.kind==='tree'?Math.min(170,140*n.size):40);
-    for(const s of structures)shadow(c,s.x,s.y,s.kind==='wall'?36:33,11,phase,s.kind==='wall'?59:42);
-    shadow(c,g.world.beacon.x,g.world.beacon.y,84,22,phase,195);
-    for(const animal of creatures)shadow(c,animal.x,animal.y,animal.kind==='wolf'?42:39,10,phase,48);
-    shadow(c,g.player.x,g.player.y,24,9,phase,95);
+    for(const n of nodes)shadow(c,n.x,n.y,n.kind==='tree'?43*n.size:32,n.kind==='tree'?14:9,phase,n.kind==='tree'?Math.min(170,140*n.size):40,g.world.beacon);
+    for(const s of structures)if(s.kind==='wall')palisadeShadow(c,s,g.world.beacon);else shadow(c,s.x,s.y,33,11,phase,42,g.world.beacon);
+    shadow(c,g.world.beacon.x,g.world.beacon.y+14/zoom,84*0.92,22,phase,195*0.92,g.world.beacon);
+    for(const animal of creatures)shadow(c,animal.x,animal.y,animal.kind==='wolf'?42:39,10,phase,48,g.world.beacon);
+    shadow(c,g.player.x,g.player.y,24,9,phase,95,g.world.beacon);
     c.restore();
     lighting.pools(c,g,project);
+    distanceAir(c,g);
     a.setTransform(1,0,0,1,0,0);a.clearRect(0,0,VIEW.width,VIEW.height);a.lineCap='round';a.lineJoin='round';
-    a.save();a.setTransform(zoom,0,0,zoom,ox,oy);
+    a.save();a.setTransform(groundZoom,0,0,zoom,ox,oy);
     const entities=[...nodes,...structures,...creatures,g.world.beacon,{kind:'player',x:g.player.x,y:g.player.y},...g.world.pickups];
     entities.sort((a,b)=>a.y-b.y||(a.id||0)-(b.id||0));
     for(const e of entities) {
-      if(e.kind==='tree')tree(a,e,time,g.clock.phase);
+      a.save();if(hero){a.translate(e.x,0);a.scale(zoom/groundZoom,1);a.translate(-e.x,0);}
+      if(e.kind==='tree')tree(a,e,time,g.clock.phase,e.y<g.world.beacon.y-150);
       else if(e.kind==='rock')rock(a,e);
       else if(e.kind==='bush')bush(a,e,time);
       else if(e.kind==='campfire')campfire(a,e,time);
-      else if(e.kind==='wall')palisade(a,e);
+      else if(e.kind==='wall')palisade(a,e,phase==='dusk'||phase==='night');
       else if(e.kind==='torch')torch(a,e);
       else if(e.kind==='beacon')beacon(a,e,time,phase);
-      else if(e.kind==='wolf')wolf(a,e,time);
+      else if(e.kind==='wolf'&&!e.silhouette)wolf(a,e,time);
       else if(e.kind==='deer')deer(a,e,time);
       else if(e.kind==='player')wanderer(a,g.player,g.world,time);
       else if(e.count>0) {
@@ -363,6 +429,7 @@ export function createRenderer(canvas,seed) {
           shape(a,'M -5 -8 L -5 -4 M 7 2 L 7 6',null,P.barkLight,0.8);a.restore();
         }
       }
+      a.restore();
     }
     if(g.placement) {
       const p=g.placement;a.globalAlpha=0.55;
@@ -373,7 +440,7 @@ export function createRenderer(canvas,seed) {
     lighting.apply(c,g,project);
     if(phase==='dusk'||phase==='night') {
       // The close lantern gives the wanderer's dyed cloth its own readable local colour.
-      c.save();c.setTransform(zoom,0,0,zoom,ox,oy);c.globalAlpha=phase==='dusk'?0.74:0.42;
+      c.save();c.setTransform(groundZoom,0,0,zoom,ox,oy);if(hero){c.translate(g.player.x,0);c.scale(zoom/groundZoom,1);c.translate(-g.player.x,0);}c.globalAlpha=phase==='dusk'?0.74:0.42;
       wanderer(c,g.player,g.world,time);c.restore();
     }
     if(phase!=='night'&&phase!=='dusk') {
@@ -384,33 +451,35 @@ export function createRenderer(canvas,seed) {
       r.globalCompositeOperation='source-over';c.drawImage(rim,0,0);
     }
     // The hollow eyes remain emissive even beyond the veil of firelight.
-    c.save();c.setTransform(zoom,0,0,zoom,ox,oy);
+    c.save();c.setTransform(groundZoom,0,0,zoom,ox,oy);
     for(const s of [...structures,g.world.beacon])if(s.fuel>0&&s.kind!=='wall') {
-      if(phase==='dusk') {
+      c.save();if(hero){c.translate(s.x,0);c.scale(zoom/groundZoom,1);c.translate(-s.x,0);}
+      if(phase==='dusk'||phase==='night') {
         // Emissive paint is the only vivid warm: keep flame cores clear of the air grade.
-        c.save();c.translate(s.x,s.y);
+        c.save();
         if(s.kind==='beacon') {
-          c.scale(1.08,1.08);c.translate(0,-166);
-          ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,67+s.flicker*8,s.flicker);
-        } else if(s.kind==='campfire') { c.translate(0,-10);flame(c,47+s.flicker*5,s.flicker); }
-        else { c.translate(0,-43);flame(c,27,s.flicker); }
+          beaconFrame(c,s);c.translate(0,-166);
+          ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,59+s.flicker*8,s.flicker);
+        } else if(s.kind==='campfire') { c.translate(s.x,s.y-10);flame(c,47+s.flicker*5,s.flicker); }
+        else { c.translate(s.x,s.y-43);flame(c,27,s.flicker); }
         c.restore();
       }
-      c.save();c.translate(s.x,s.y-(s.kind==='beacon'?205:30));
-      if(s.kind==='beacon')emberPlume(c,time,17,120,43);else emberPlume(c,time,s.id,63,20);
+      c.save();
+      if(s.kind==='beacon'){beaconFrame(c,s);c.translate(0,-166);emberPlume(c,time,17,48,25);}else{c.translate(s.x,s.y-30);emberPlume(c,time,s.id,63,20);}
+      c.restore();
       c.restore();
     }
     for(const animal of creatures)if(animal.kind==='wolf') {
-      if(phase==='dusk') {
-        wolf(c,animal,time);
-      }
+      c.save();if(hero){c.translate(animal.x,0);c.scale(zoom/groundZoom,1);c.translate(-animal.x,0);}
       let fire=0;
       for(const l of g.world.lights)if(l.kind!=='lantern')fire=Math.max(fire,1-Math.hypot(animal.x-l.x,animal.y-25-l.y)/l.radius);
       wolf(c,animal,time,true,Math.max(0,fire)*0.8);
+      c.restore();
     }
     c.restore();
-    drawParticles(c,g,project);
-    foreground(c,g,project);
+    drawParticles(c,g,project,wolf);
+    weather(c,g,g.world.beacon.x*groundZoom+ox,(g.world.beacon.y-166*0.88*0.92)*zoom+oy+14,g.player.y*zoom+oy);
+    foreground(c,g,project,phase==='night'?nightFringe:fringe);
     if(g.pointer.active&&!g.panel&&g.screen==='play') {
       const x=g.pointer.x,y=g.pointer.y;c.save();c.globalAlpha=0.6;c.strokeStyle=P.parchment;c.lineWidth=1;
       c.beginPath();c.arc(x,y,9,0,Math.PI*2);c.moveTo(x-14,y);c.lineTo(x-6,y);c.moveTo(x+6,y);c.lineTo(x+14,y);c.moveTo(x,y-14);c.lineTo(x,y-6);c.moveTo(x,y+6);c.lineTo(x,y+14);c.stroke();c.restore();

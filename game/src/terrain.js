@@ -10,10 +10,10 @@ export function paintTerrain(seed) {
   const rng = createRandom(seed ^ 0x7e22);
   c.fillStyle = P.grass; c.fillRect(0,0,MAP.width,MAP.height);
   // Broad, translucent brush-shaped fields, rather than noise or a tiled texture.
-  for (let i=0;i<240;i++) {
-    const x=range(rng,0,MAP.width),y=range(rng,0,MAP.height),r=range(rng,25,115);
-    c.fillStyle=pick(rng,[P.grassLight,P.grassShade,P.heath]); c.globalAlpha=range(rng,0.10,0.25);
-    c.beginPath();c.ellipse(x,y,r,r*0.42,range(rng,-0.4,0.4),0,Math.PI*2);c.fill();
+  for (let i=0;i<280;i++) {
+    const x=range(rng,0,MAP.width),y=range(rng,0,MAP.height),r=range(rng,35,140);
+    c.fillStyle=pick(rng,[P.grassLight,P.grassShade,P.heath]); c.globalAlpha=range(rng,0.22,0.48);
+    c.beginPath();c.moveTo(x-r,y);c.bezierCurveTo(x-r*0.7,y-r*0.25,x-r*0.2,y-r*0.45,x+r*0.28,y-r*0.28);c.bezierCurveTo(x+r*1.25,y-r*0.35,x+r*0.9,y+r*0.3,x+r*0.2,y+r*0.35);c.bezierCurveTo(x-r*0.3,y+r*0.48,x-r*1.15,y+r*0.2,x-r,y);c.fill();
   }
   c.globalAlpha=1;c.lineCap='round';c.lineJoin='round';
   const path = new Path2D('M 290 1450 C 540 1320 680 1190 900 1100 S 1165 920 1390 869 S 1650 665 1930 558 S 2240 470 2400 320');
@@ -58,20 +58,21 @@ export function paintTerrain(seed) {
   c.fillStyle=P.waterLight;c.globalAlpha=0.35;
   for(const [x,y] of [[605,1125],[705,1170]]) {c.beginPath();c.ellipse(x,y,9,3,-0.2,0,Math.PI*2);c.fill();c.beginPath();c.moveTo(x-8,y);c.lineTo(x-15,y-5);c.lineTo(x-14,y+5);c.fill();}
   c.globalAlpha=1;
-  // Sixty long, two-tone tufts in the playable clearing. Blades bend, rather than repeat a stamp.
-  for(let i=0;i<60;i++) {
+  // Wind combs the long blades in one direction; their pale tips survive thumbnail reduction.
+  for(let i=0;i<95;i++) {
     const x=range(rng,590,1770),y=range(rng,670,1200);if(inPond(x,y,12)){i--;continue;}
     c.lineWidth=1.3;c.strokeStyle=P.grassDeep;
     for(let blade=0;blade<4;blade++) {
-      const h=range(rng,10,22),dx=(blade-1.5)*3;
-      c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+dx,y-h*0.45,x+dx*2.2,y-h);c.stroke();
+      const h=range(rng,12,27),dx=(blade-1.5)*2;
+      c.beginPath();c.moveTo(x+dx,y);c.quadraticCurveTo(x+dx+2,y-h*0.55,x+dx+10,y-h);c.stroke();
+      c.strokeStyle='#b5c68b';c.lineWidth=1;c.beginPath();c.moveTo(x+dx+7,y-h+2);c.lineTo(x+dx+10,y-h);c.stroke();c.strokeStyle=P.grassDeep;c.lineWidth=1.3;
     }
     c.strokeStyle=P.grassLight;c.lineWidth=0.8;c.beginPath();c.moveTo(x-1,y-1);c.quadraticCurveTo(x-2,y-9,x-7,y-15);c.moveTo(x+2,y-1);c.quadraticCurveTo(x+5,y-5,x+7,y-11);c.stroke();
   }
   // Loose little colonies of pale heath flowers, with empty ground between them.
-  for(let cluster=0;cluster<15;cluster++) {
+  for(let cluster=0;cluster<9;cluster++) {
     const cx=range(rng,620,1730),cy=range(rng,690,1190);if(inPond(cx,cy,25))continue;
-    for(let k=0;k<5;k++) {
+    for(let k=0;k<4;k++) {
       const x=cx+range(rng,-17,17),y=cy+range(rng,-8,8);
       c.strokeStyle=P.tuft;c.lineWidth=0.8;c.beginPath();c.moveTo(x,y+6);c.lineTo(x-1,y-3);c.stroke();
       c.fillStyle=k%3===0?P.flowerPink:P.parchmentLight;

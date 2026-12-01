@@ -1,6 +1,6 @@
 // Parchment ribbons, the six-recipe workbench, and the story's title / ending cards.
 import { P, FONT, UI, RECIPES } from './config.js';
-import { text, shape, drawIcon } from './hud.js';
+import { text, shape, drawIcon, drawWordmark } from './hud.js';
 import { affordability } from './crafting.js';
 
 export function drawRibbon(c,title,subtitle,y=66) {
@@ -19,9 +19,11 @@ function workbench(c,g) {
   c.shadowBlur=0;c.shadowOffsetY=0;
   shape(c,`M ${p.x+12} ${p.y+12} L ${p.x+p.w-14} ${p.y+13} L ${p.x+p.w-13} ${p.y+p.h-15} L ${p.x+14} ${p.y+p.h-12} Z`,P.parchment,P.woodRim,1);
   text(c,'The workbench',p.x+29,p.y+48,31,P.wood,'left',FONT.title);
+  c.strokeStyle='rgba(226,96,31,0.30)';c.lineWidth=1;c.beginPath();c.moveTo(p.x+30,p.y+54);c.lineTo(p.x+p.w-32,p.y+54);c.stroke();
   text(c,'Make a little light. Keep a little hope.',p.x+30,p.y+68,12,P.woodLight);
   text(c,'B / ESC',p.x+p.w-30,p.y+39,11,P.woodLight,'right');
   c.strokeStyle=P.woodRim;c.lineWidth=1;c.beginPath();c.moveTo(p.x+28,p.y+79);c.lineTo(p.x+p.w-29,p.y+79);c.stroke();
+  c.save();c.setLineDash([3,5]);c.strokeStyle='rgba(114,81,53,0.42)';c.strokeRect(p.x+18,p.y+18,p.w-36,p.h-35);c.restore();
   for(let i=0;i<RECIPES.length;i++) {
     const r=RECIPES[i],y=p.rowsTop+i*p.row,ready=r.kind==='tool'&&r.id!=='torch'&&g.world.inventory[r.id]>0?'READY':affordability(g.world.inventory,r),selected=g.craftSelection===i;
     if(selected){c.fillStyle=P.parchmentShade;c.fillRect(p.x+20,y+1,p.w-40,p.row-2);}
@@ -42,8 +44,7 @@ function titleCard(c) {
   c.fillStyle=P.titleVeil;c.fillRect(0,0,1280,720);
   const glow=c.createRadialGradient(640,290,20,640,330,570);glow.addColorStop(0,P.titleShade);glow.addColorStop(1,P.clear);c.fillStyle=glow;c.fillRect(0,0,1280,720);
   c.save();c.shadowColor=P.nightDeep;c.shadowBlur=18;
-  text(c,'EMBERFALL',640,290,94,P.parchment,'center',FONT.title);
-  text(c,'keep the beacon burning',640,331,25,P.parchment,'center',FONT.title);c.shadowBlur=0;
+  drawWordmark(c,640,269,68,'center');c.shadowBlur=0;
   c.strokeStyle=P.woodRim;c.lineWidth=1;c.beginPath();c.moveTo(465,357);c.lineTo(613,357);c.moveTo(667,357);c.lineTo(815,357);c.stroke();
   shape(c,'M 640 345 L 648 357 L 640 369 L 632 357 Z',P.flame,P.wood,1);
   text(c,'Gather by day. Hold the dark at bay.',640,408,17,P.parchment,'center',FONT.title);
