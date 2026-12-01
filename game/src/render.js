@@ -453,15 +453,16 @@ function hare(c,h) {
 function gatherBurst(c,g,project) {
   const burst=g.world.gatherScene;if(!burst||g.shot!=='day')return;
   const p=project(burst),size=burst.size||1;
-  const berries=[[42,-48],[58,-67],[74,-80],[92,-85],[109,-76],[124,-58]];
+  const berries=g.world.particles.filter(p=>p.kind==='berry');
   c.save();c.lineCap='round';
-  for(let i=0;i<berries.length;i++) {
-    const [dx,dy]=berries[i],x=p.x+dx*size,y=p.y+dy*size;
-    c.save();c.translate(x,y);c.rotate((i-2.5)*0.18);ellipse(c,0,0,2.35,2.35,'#c8324a');ellipse(c,-.65,-.75,.72,.72,'#f1d9bb');c.restore();
+  for(const berry of berries) {
+    const pos=project(berry);
+    c.save();c.translate(pos.x,pos.y-berry.z);c.rotate(berry.rotation);ellipse(c,-.8,-1,.9,.9,'#f1d9bb');c.restore();
   }
-  for(const [dx,dy,angle,color] of [[50,-59,-.7,'#638c4b'],[87,-94,.25,'#789b55'],[120,-48,-.25,'#527b45']]) {
-    c.save();c.translate(p.x+dx*size,p.y+dy*size);c.rotate(angle);
-    shape(c,'M -7 0 Q -2 -7 6 -3 Q 4 3 -4 4 Z',color,'#3e633e',0.7);
+  for(const leaf of g.world.particles.filter(p=>p.kind==='leaf')) {
+    const pos=project(leaf);
+    c.save();c.translate(pos.x,pos.y-leaf.z);c.rotate(leaf.rotation);
+    shape(c,'M -7 0 Q -2 -7 6 -3 Q 4 3 -4 4 Z',leaf.color,'#3e633e',0.7);
     shape(c,'M -5 2 L 4 -2',null,'rgba(222,224,160,0.65)',0.65);c.restore();
   }
   const alpha=Math.max(0,(burst.alpha||.84)*(1-((g.tick-burst.started)*VIEW.step+(burst.age||0))/.9));
@@ -472,37 +473,46 @@ function gatherBurst(c,g,project) {
 function birds(c,g) {
   for(const b of g.world.birds||[]) {
     c.save();c.translate(b.x,b.y);c.rotate(b.tilt||0);c.scale(b.scale||1,b.scale||1);
-    shape(c,'M -8 2 Q -5 -4 -1 -1 Q 1 1 3 1 Q 6 -5 10 -2',null,'#31483a',1.8);
-    shape(c,'M -4 1 Q -2 -1 -1 0 M 3 0 Q 5 -2 7 -1',null,'#728258',0.8);
+    shape(c,'M -8 -3 Q -3 -4 0 1 M 0 1 Q 4 -5 9 -3',null,'#c1c7c7',1.6);
     c.restore();
   }
 }
 
-function buildScene(c,g) {
+function buildScene(c,g,project) {
   if(g.shot!=='craft'||!g.world.buildScene)return;
   const {x,y}=g.world.buildScene;c.save();c.lineCap='round';c.lineJoin='round';
   c.save();c.translate(x,y);c.scale(1,.24);
   const shade=c.createRadialGradient(0,0,2,0,0,92);shade.addColorStop(0,'rgba(32,30,27,0.28)');shade.addColorStop(1,P.clear);ellipse(c,0,0,92,92,shade);c.restore();
   for(const [px,py] of [[-62,-4],[-27,-1]]) {
+    c.save();c.translate(x+px,y+py+2);c.scale(1,.3);
+    const foot=c.createRadialGradient(0,0,1,0,0,23);foot.addColorStop(0,'rgba(32,30,27,0.36)');foot.addColorStop(1,P.clear);ellipse(c,0,0,23,23,foot);c.restore();
     shape(c,`M ${x+px-9} ${y+py} L ${x+px-9} ${y-56+py} L ${x+px} ${y-70+py} L ${x+px+9} ${y-56+py} L ${x+px+9} ${y+py} Z`,P.woodLight,P.ink,1.5);
     shape(c,`M ${x+px+2} ${y+py-3} L ${x+px+2} ${y-55+py} L ${x+px+8} ${y-57+py} L ${x+px+8} ${y+py-2} Z`,P.trunk,null);
     shape(c,`M ${x+px-8} ${y-56+py} L ${x+px} ${y-69+py} L ${x+px+8} ${y-56+py} Z`,P.cut,P.barkDark,0.8);
+    shape(c,`M ${x+px-15} ${y+py+3} Q ${x+px-9} ${y+py-5} ${x+px-3} ${y+py-1} Q ${x+px+5} ${y+py-5} ${x+px+15} ${y+py+3} Z`,'#80694b','#493c2d',1);
   }
-  c.strokeStyle=P.rope;c.lineWidth=2;c.beginPath();c.moveTo(x-71,y-28);c.lineTo(x-18,y-29);c.stroke();
-  c.save();c.translate(x+11,y-35);c.rotate(.27);
-  shape(c,'M -9 33 L -10 -23 L 0 -38 L 10 -23 L 9 33 Z',P.woodLight,P.ink,1.5);
-  shape(c,'M 2 30 L 2 -23 L 9 -25 L 9 31 Z',P.trunk,null);
-  shape(c,'M -9 -23 L 0 -37 L 10 -23',null,P.cut,1);c.restore();
-  // A small turned clod breaks the clean ground line where the stake is landing.
-  shape(c,`M ${x+2} ${y-1} Q ${x+8} ${y-10} ${x+17} ${y-6} L ${x+26} ${y-2} L ${x+21} ${y+3} L ${x+6} ${y+3} Z`,'#80694b','#493c2d',1);
-  shape(c,`M ${x+10} ${y-8} L ${x+16} ${y-12} L ${x+21} ${y-7} M ${x+23} ${y+1} L ${x+28} ${y+4}`,null,'#b19870',1);
+  for(const ry of [-43,-21]) {
+    shape(c,`M ${x-73} ${y+ry} L ${x-16} ${y+ry} L ${x-16} ${y+ry+7} L ${x-73} ${y+ry+7} Z`,P.barkLight,P.barkDark,1.2);
+    shape(c,`M ${x-72} ${y+ry+1} L ${x-17} ${y+ry+1}`,null,P.cut,.8);
+    for(const px of [-62,-27])shape(c,`M ${x+px-6} ${y+ry-2} L ${x+px+6} ${y+ry+9} M ${x+px-6} ${y+ry+9} L ${x+px+6} ${y+ry-2}`,null,P.rope,1.8);
+  }
+  ellipse(c,x+15,y+1,14,5,'#332d22','#b19870',1.2);
+  c.save();c.translate(x+15,y+1);c.rotate(Math.PI/9);
+  shape(c,'M -9 2 L -10 -56 L 0 -71 L 10 -56 L 9 2 Z',P.woodLight,P.ink,1.5);
+  shape(c,'M 2 0 L 2 -56 L 9 -58 L 9 0 Z',P.trunk,null);
+  shape(c,'M -9 -56 L 0 -70 L 10 -56 Z',P.cut,P.barkDark,1);c.restore();
+  shape(c,`M ${x+1} ${y+3} Q ${x+15} ${y+10} ${x+29} ${y+3}`,null,'#b19870',1.4);
+  shape(c,`M ${x+31} ${y+4} Q ${x+34} ${y-3} ${x+41} ${y-5} L ${x+46} ${y-10} L ${x+53} ${y-4} L ${x+59} ${y+3} Z`,'#80694b','#493c2d',1);
+  shape(c,`M ${x+38} ${y-2} L ${x+43} ${y-4} M ${x+46} ${y-8} L ${x+50} ${y-4}`,null,'#b19870',1);
   // Pale swing trail and the hammer poised above the lowered post.
-  c.strokeStyle='rgba(245,235,210,0.82)';c.lineWidth=2;c.beginPath();c.moveTo(x+16,y-66);c.quadraticCurveTo(x+48,y-102,x+66,y-54);c.stroke();
-  c.save();c.translate(x+63,y-44);c.rotate(-.42);
+  const shoulder=project({x:g.player.x-13*SURVIVOR.scale,y:g.player.y-38*SURVIVOR.scale*1.10});
+  c.strokeStyle='rgba(245,235,210,0.82)';c.lineWidth=2;c.beginPath();c.moveTo(shoulder.x,shoulder.y);c.quadraticCurveTo(x+75,y-111,x+39,y-67);c.stroke();
+  c.save();c.translate(x+58,y-44);c.rotate(-.18);
   shape(c,'M -2 12 L 1 -12 L 5 -12 L 3 12 Z','#806247','#493c2d',1);
-  shape(c,'M -12 -17 L 12 -17 L 10 -8 L -11 -8 Z','#d3c9b2','#60584a',1.2);c.restore();
-  for(const [sx,sy,dx,dy] of [[64,-64,3,-4],[75,-58,4,-1],[57,-57,-2,-3]]) {
-    c.strokeStyle='#f4e7c7';c.lineWidth=1.6;c.beginPath();c.moveTo(x+sx-dx, y+sy-dy);c.lineTo(x+sx,y+sy);c.lineTo(x+sx+dx,y+sy+dy);c.stroke();
+  shape(c,'M -12 -17 L 12 -17 L 10 -8 L -11 -8 Z','#9aa0ad','#2f3542',1.2);c.restore();
+  const fade=Math.max(0,1-(g.tick-g.world.buildScene.started)*VIEW.step/.4);
+  for(const [sx,sy,r,alpha] of [[10,-6,1.8,.9],[22,-11,1.3,.65],[4,-13,1.1,.4]]) {
+    c.globalAlpha=fade*alpha;ellipse(c,x+sx,y+sy,r,r,'#ffcf8a');
   }
   c.restore();
 }
@@ -661,7 +671,7 @@ export function createRenderer(canvas,seed) {
     c.restore();
     packEyes(c,g,project);
     drawParticles(c,g,project);
-    gatherBurst(c,g,project);buildScene(c,g);birds(c,g);
+    gatherBurst(c,g,project);buildScene(c,g,project);birds(c,g);
     weather(c,g,g.world.beacon.x*groundZoom+ox,(g.world.beacon.y-166*0.88*0.92)*zoom+oy+14,g.player.y*zoom+oy);
     foreground(c,g,project,phase==='night'?nightFringe:fringe);
     if(g.pointer.active&&!g.panel&&g.screen==='play') {

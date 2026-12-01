@@ -5,6 +5,7 @@ import { makeNode, makeCreature, makeStructure, distance } from './world.js';
 import { craft, place, equip } from './crafting.js';
 import { setPhase } from './daynight.js';
 import { updateLights } from './lighting.js';
+import { burst } from './effects.js';
 
 function tick(game,actions=[],x=0,y=0,pointer=null) {
   const controls=emptyInput();controls.actions=new Set(actions);controls.x=x;controls.y=y;
@@ -89,7 +90,7 @@ export function stageShot(name,seed,createGame) {
     // Rehearse a real thrust; the wall pair approaches on the posts' own ground line.
     const attacker=makeCreature(w,'wolf',1289,1068);attacker.mode='lunge';attacker.timer=.48;attacker.lungeX=-1;attacker.lungeY=0;attacker.facing=-1;attacker.scale=.8;
     const prowler=makeCreature(w,'wolf',1115,970);prowler.facing=1;prowler.pose='prowl';
-    const wallPair=[1150,1345].map(x=>{const wolf=makeCreature(w,'wolf',x,962);wolf.facing=-1;wolf.pose='prowl';wolf.scale=.78;return wolf;});
+    const wallPair=[1170,1260].map(x=>{const wolf=makeCreature(w,'wolf',x,919);wolf.facing=-1;wolf.pose='wallProwl';wolf.scale=.8;return wolf;});
     for(const section of w.structures.filter(s=>s.kind==='wall'))section.y=918;
     const wall=w.structures.find(s=>s.kind==='wall'&&s.x===1228);wall.y=918;wall.hp=70;wall.gnawed=true;
     g.camera={x:510,y:500};
@@ -98,7 +99,7 @@ export function stageShot(name,seed,createGame) {
     Object.assign(p,{x:1100,y:1083,facing:1,aim:0,action:'thrust',actionTime:.24,heldTorch:true});
     Object.assign(attacker,{x:1289,y:1068,facing:-1,mode:'lunge',pose:'lunge',impactTick:g.tick-1,impactUntil:g.tick+8,impactX:1272.8,impactY:1029});
     Object.assign(prowler,{x:1115,y:970,facing:1,mode:'prowl'});
-    wallPair.forEach((wolf,i)=>Object.assign(wolf,{x:1150+i*195,y:962,facing:-1,mode:'prowl',pose:'prowl',scale:.78,contactShadow:true}));
+    wallPair.forEach((wolf,i)=>Object.assign(wolf,{x:1170+i*90,y:919,facing:-1,mode:'prowl',pose:'wallProwl',scale:.8,contactShadow:true}));
     wall.hit=0;
     w.beacon.flicker=.62;
     w.pickups=[{kind:'wood',count:6,x:1048,y:1042,age:0}];
@@ -112,7 +113,7 @@ export function stageShot(name,seed,createGame) {
     g.panel=true;g.craftSelection=3;
     w.inventory.wood=1;w.inventory.axe=0;equip(w,'torch');
     w.beacon.repaired=true;w.beacon.burning=true;w.beacon.fuel=48;w.beacon.fedNight=2;w.beacon.flicker=.58;
-    w.buildScene={x:700,y:560};
+    w.buildScene={x:700,y:560,started:g.tick};
     p.hearts=3;p.hunger=76;
     g.banner={title:'MAKE A LITTLE LIGHT',subtitle:'',time:UI.bannerTime};
   } else {
@@ -124,11 +125,31 @@ export function stageShot(name,seed,createGame) {
     g.camera={x:510,y:500};
     tick(g,['gather'],0,0,{x:bush.x-510,y:bush.y-20-500});wait(g,8);
     deer.x=1640;deer.y=1080;deer.facing=-1;
-    bush.gathering=true;
-    w.particles=w.particles.filter(p=>p.kind!=='berry'&&p.kind!=='leaf');
+    // Keep the harvested bush alive with three visible berries and the picked cluster's empty stems.
+    bush.depleted=false;bush.hits=1;bush.berries=6;bush.pickedBerrySlots=[2,3,4];bush.gathering=true;
+    // The gather action made these berry particles; arrange those same particles into a readable arc.
+    const berryArc=[[16,-43],[41,-70],[70,-88],[101,-92],[130,-75],[155,-46]];
+    const berries=w.particles.filter(p=>p.kind==='berry');
+    for(let i=0;i<Math.min(6,berries.length);i++) {
+      const [dx,dy]=berryArc[i],particle=berries[i];
+      Object.assign(particle,{x:bush.x+dx,y:bush.y-20+dy,z:0,vx:0,vy:0,vz:0,life:.85,maxLife:.85,size:3,rotation:(i-2.5)*.18,color:'#c8324a'});
+    }
+    // Leaves are real gather-effect particles too, rather than painted decoration.
+    burst(w,'leaf',bush.x,bush.y-20,3,0.4);
+    const leafArc=[[30,-61],[85,-106],[145,-58]];
+    const existingLeaves=w.particles.filter(p=>p.kind==='leaf');
+    for(let i=0;i<3;i++) {
+      const particle=existingLeaves[i];
+      if(particle) {
+        const [dx,dy]=leafArc[i];
+        Object.assign(particle,{x:bush.x+dx,y:bush.y-20+dy,z:0,vx:0,vy:0,vz:0,life:.85,maxLife:.85,size:2.1,rotation:i*.8,color:['#638c4b','#789b55','#527b45'][i]});
+      }
+    }
+    w.particles=w.particles.filter(p=>p.kind!=='berry'&&p.kind!=='leaf').concat(berries.slice(0,6),existingLeaves.slice(0,3));
     w.gatherScene={x:bush.x,y:bush.y,size:1,alpha:.84,age:.18,started:g.tick};
     w.hare={kind:'hare',x:1470,y:1093,scale:.55,facing:-1};
-    w.birds=[{x:858,y:181,scale:.82,tilt:-.08},{x:1025,y:162,scale:1.05,tilt:.05},{x:948,y:190,scale:.74,tilt:-.04}];
+    w.birds=[{x:990,y:166,scale:.82,tilt:-.08},{x:1080,y:132,scale:1.05,tilt:.05},{x:1168,y:184,scale:.74,tilt:-.04}];
+    for(const x of [1112,1180,1248])build(g,'wall',x,1062);
     // Berries remain in the real inventory; the burst is the gather action's real effect.
     p.hearts=3;p.hunger=88;
     g.banner={title:'THE HEATH PROVIDES',subtitle:'Take only what the long night needs.',time:UI.bannerTime};
