@@ -65,7 +65,7 @@ export function gradeFrame(ctx,game,project,veil,painting) {
     }
   } else if(phase==='dusk') {
     // A violet ambient filter takes unlit grass to cold olive, never sepia.
-    ctx.fillStyle='rgba(50,40,54,0.56)';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(48,46,64,0.48)';ctx.fillRect(0,0,W,H);
   } else if(phase==='night') {
     ctx.globalCompositeOperation='multiply';ctx.fillStyle='#7d8aaf';ctx.fillRect(0,0,W,H);
     ctx.globalCompositeOperation='source-over';
@@ -98,7 +98,7 @@ export function gradeFrame(ctx,game,project,veil,painting) {
     // Recover the original green pigments; only actual local light adds amber.
     c.globalCompositeOperation='source-over';c.clearRect(0,0,W,H);
     for(const l of game.world.lights) {
-      const p=lightPoint(l,project),r=(l.visualRadius??l.radius)*(p.scale||1)*(phase==='dusk'?0.55:0.78);
+      const p=lightPoint(l,project),r=(l.visualRadius??l.radius)*(p.scale||1)*(phase==='dusk'?0.72:0.78);
       const g=c.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
       g.addColorStop(0,'rgba(0,0,0,0.96)');g.addColorStop(0.23,'rgba(0,0,0,0.90)');g.addColorStop(1,P.clear);
       c.fillStyle=g;c.fillRect(p.x-r,p.y-r,r*2,r*2);
@@ -114,7 +114,7 @@ export function gradeFrame(ctx,game,project,veil,painting) {
     ctx.save();ctx.globalCompositeOperation=phase==='dusk'?'source-over':'screen';
     for(const l of game.world.lights) {
       const p=lightPoint(l,project),r=(l.visualRadius??l.radius)*(p.scale||1)*(phase==='dusk'?0.72:0.66),g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
-      g.addColorStop(0,l.kind==='lantern'?'rgba(255,176,67,0.10)':phase==='dusk'?'rgba(255,156,65,0.18)':'rgba(255,119,34,0.16)');
+      g.addColorStop(0,l.kind==='lantern'?'rgba(255,176,67,0.10)':phase==='dusk'?'rgba(255,158,68,0.22)':'rgba(255,119,34,0.16)');
       if(phase==='dusk') { g.addColorStop(0.42,l.kind==='lantern'?'rgba(255,176,67,0.05)':'rgba(255,156,65,0.08)');g.addColorStop(0.72,'rgba(255,156,65,0.02)'); }
       g.addColorStop(1,P.clear);
       ctx.fillStyle=g;ctx.fillRect(p.x-r,p.y-r,r*2,r*2);
