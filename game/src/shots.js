@@ -76,23 +76,34 @@ export function stageShot(name,seed,createGame) {
     w.pickups=[{kind:'wood',count:6,x:1140,y:991,age:0}];
     p.x=920;p.y=1008;p.facing=1;p.aim=-0.16;p.action='chop';p.actionTime=0.23;p.animation=1;
     equip(w,'axe');setPhase(g.clock,'dusk',3,0.56);
-    const front=makeCreature(w,'wolf',1495,1035);front.facing=-1;front.mode='lunge';front.phase=0.34;front.timer=0.3;front.lungeX=-1;
-    const back=makeCreature(w,'wolf',1558,840);back.facing=-1;back.scale=0.74;back.silhouette=true;
+    const front=makeCreature(w,'wolf',1540,1049);front.facing=-1;front.mode='prowl';front.pose='spring';front.scale=1;front.warmRim=true;front.contactShadow=true;front.phase=0.34;
+    w.packEyes=[{x:1550,y:827,alpha:.82},{x:1665,y:786,alpha:.68}];
     w.inventory={...w.inventory,wood:18,stone:13,berries:6,axe:1,torch:1,meat:0,cooked:1};w.slots[5]='cooked';
-    w.particles=[[-21,34,0.1],[0,48,0.8],[15,25,1.4]].map(([dx,z,rotation])=>({kind:'wood',x:tree.x+dx,y:tree.y-6,z,vx:0,vy:0,vz:0,life:0.7,maxLife:1,size:3.5,rotation,color:P.cut}));
+    w.particles=[[18,35,-.6],[26,47,-.2],[43,52,.4],[59,46,.9],[69,34,1.4]].map(([dx,z,rotation],i)=>({kind:'wood',x:tree.x+dx,y:tree.y-5,z,vx:0,vy:0,vz:0,life:.7,maxLife:1,size:2.4+i*.12,rotation,color:i===4?'#e8d4b4':P.cut}));
     p.hearts=2;p.hunger=46;
     g.banner={title:'THE LONG DUSK',subtitle:'Two dawns behind you. Keep the beacon burning.',time:UI.bannerTime};
   } else if(scene==='night') {
     setPhase(g.clock,'night',2,0.54);equip(w,'spear');
-    p.x=1060;p.y=1058;p.aim=Math.PI;p.facing=-1;
-    // One wolf commits to a real lunge; a second bites the actual palisade model.
-    const attacker=makeCreature(w,'wolf',850,1058);attacker.mode='lunge';attacker.timer=0.48;attacker.lungeX=1;attacker.lungeY=0;attacker.facing=1;
-    makeCreature(w,'wolf',1410,1125);makeCreature(w,'wolf',1470,884);
-    const wallWolf=makeCreature(w,'wolf',1320,895);wallWolf.facing=-1;
-    const wall=w.structures.find(s=>s.kind==='wall'&&s.x===1300);wall.hp=70;
+    p.x=1100;p.y=1083;p.aim=0;p.facing=1;
+    w.beacon.repaired=true;w.beacon.burning=true;w.beacon.fuel=48;w.beacon.fedNight=2;w.beacon.flicker=.62;
+    // Rehearse a real thrust; the wall pair approaches on the posts' own ground line.
+    const attacker=makeCreature(w,'wolf',1289,1068);attacker.mode='lunge';attacker.timer=.48;attacker.lungeX=-1;attacker.lungeY=0;attacker.facing=-1;attacker.scale=.8;
+    const prowler=makeCreature(w,'wolf',1115,970);prowler.facing=1;prowler.pose='prowl';
+    const wallPair=[1150,1345].map(x=>{const wolf=makeCreature(w,'wolf',x,962);wolf.facing=-1;wolf.pose='prowl';wolf.scale=.78;return wolf;});
+    for(const section of w.structures.filter(s=>s.kind==='wall'))section.y=918;
+    const wall=w.structures.find(s=>s.kind==='wall'&&s.x===1228);wall.y=918;wall.hp=70;wall.gnawed=true;
     g.camera={x:510,y:500};
     tick(g,['strike'],0,0,{x:attacker.x-510,y:attacker.y-25-500});
     for(let i=0;i<9;i++)tick(g,[],0,0,{x:attacker.x-g.camera.x,y:attacker.y-25-g.camera.y});
+    Object.assign(p,{x:1100,y:1083,facing:1,aim:0,action:'thrust',actionTime:.24,heldTorch:true});
+    Object.assign(attacker,{x:1289,y:1068,facing:-1,mode:'lunge',pose:'lunge',impactTick:g.tick-1,impactUntil:g.tick+8,impactX:1272.8,impactY:1029});
+    Object.assign(prowler,{x:1115,y:970,facing:1,mode:'prowl'});
+    wallPair.forEach((wolf,i)=>Object.assign(wolf,{x:1150+i*195,y:962,facing:-1,mode:'prowl',pose:'prowl',scale:.78,contactShadow:true}));
+    wall.hit=0;
+    w.beacon.flicker=.62;
+    w.pickups=[{kind:'wood',count:6,x:1048,y:1042,age:0}];
+    w.packEyes=[{x:900,y:858,alpha:.48},{x:990,y:795,alpha:.42},{x:1620,y:916,alpha:.50}];
+    w.particles=[];
     p.hearts=1;p.hunger=18;
     g.banner={title:'A CIRCLE OF BORROWED SUN',subtitle:'Night two. Hold until the dawn.',time:UI.bannerTime};
   } else if(scene==='craft') {
@@ -100,17 +111,24 @@ export function stageShot(name,seed,createGame) {
     p.x=1340;p.y=1020;equip(w,'axe');wait(g,24);
     g.panel=true;g.craftSelection=3;
     w.inventory.wood=1;w.inventory.axe=0;equip(w,'torch');
+    w.beacon.repaired=true;w.beacon.burning=true;w.beacon.fuel=48;w.beacon.fedNight=2;w.beacon.flicker=.58;
+    w.buildScene={x:700,y:560};
     p.hearts=3;p.hunger=76;
     g.banner={title:'MAKE A LITTLE LIGHT',subtitle:'',time:UI.bannerTime};
   } else {
     setPhase(g.clock,'day',1,0.62);
     const bush=makeNode(w,'bush',1018,1005,1.1);
     makeNode(w,'rock',1118,960,1.08);makeNode(w,'tree',1177,875,1.07);
-    p.x=959;p.y=1044;w.selected=2;
+    p.x=990;p.y=1018;p.facing=1;p.action='gather';p.actionTime=.24;p.animation=0;w.selected=2;
     const deer=makeCreature(w,'deer',1645,1044);deer.facing=-1;deer.phase=1.5;
     g.camera={x:510,y:500};
     tick(g,['gather'],0,0,{x:bush.x-510,y:bush.y-20-500});wait(g,8);
     deer.x=1640;deer.y=1080;deer.facing=-1;
+    bush.gathering=true;
+    w.particles=w.particles.filter(p=>p.kind!=='berry'&&p.kind!=='leaf');
+    w.gatherScene={x:bush.x,y:bush.y,size:1,alpha:.84,age:.18,started:g.tick};
+    w.hare={kind:'hare',x:1470,y:1093,scale:.55,facing:-1};
+    w.birds=[{x:858,y:181,scale:.82,tilt:-.08},{x:1025,y:162,scale:1.05,tilt:.05},{x:948,y:190,scale:.74,tilt:-.04}];
     // Berries remain in the real inventory; the burst is the gather action's real effect.
     p.hearts=3;p.hunger=88;
     g.banner={title:'THE HEATH PROVIDES',subtitle:'Take only what the long night needs.',time:UI.bannerTime};

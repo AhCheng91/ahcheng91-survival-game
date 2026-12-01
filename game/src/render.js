@@ -1,9 +1,9 @@
 // The storybook painter: cached ground, base-point shadows, y-sorted silhouettes, light, and carved UI.
-import { VIEW, P, SURVIVOR, BUILD } from './config.js';
+import { VIEW, P, SURVIVOR, BUILD, FONT } from './config.js';
 import { paintTerrain } from './terrain.js';
 import { createLighting } from './lighting.js';
 import { drawParticles, createWeather } from './effects.js';
-import { drawHud, drawIcon, shape, ellipse } from './hud.js';
+import { drawHud, drawIcon, shape, ellipse, text } from './hud.js';
 import { drawScreens } from './screens.js';
 
 function shadow(c,x,y,rx,ry,phase,height=80,beacon=null) {
@@ -52,7 +52,7 @@ function tree(c,n,time,phase,far=false) {
   shape(c,crooked?'M -5 -3 L -2 -26 L -7 -48 L 8 -79 L 15 -91 L 6 -64 L -1 -46 L 4 -22 L 7 -4 Z':'M -7 -4 L -4 -70 L 1 -100 L 3 -36 L 5 -7 Z',P.barkLight,null);
   shape(c,'M -17 1 L -26 6 L -15 -5 M 15 0 L 26 5 L 16 -7 M 0 -2 L -3 9',null,P.barkDark,2.2);
   shape(c,'M 7 -17 Q 3 -28 7 -44 M -10 -14 L -7 -28 M -1 -35 L -3 -54',null,P.barkDark,1.1);
-  if(n.hits>0){shape(c,'M 8 -24 L -4 -28 L 8 -33 Z',P.cut,P.barkDark,0.8);shape(c,'M 7 -16 L -2 -20 L 8 -24 Z',P.cut,P.barkDark,0.8);if(n.hits>1)shape(c,'M 8 -25 L -10 -30 L -9 -23 L 6 -20 Z',P.cut,P.barkDark,0.8);}
+  if(n.hits>0){shape(c,'M 11 -21 L -6 -28 L 11 -35 Z',P.cut,P.barkDark,0.8);shape(c,'M 11 -24 L -3 -28 L 11 -32 Z','#f2dfb6',null);shape(c,'M 7 -16 L -2 -20 L 8 -24 Z',P.cut,P.barkDark,0.8);if(n.hits>1)shape(c,'M 8 -25 L -10 -30 L -9 -23 L 6 -20 Z',P.cut,P.barkDark,0.8);}
   }
   // Round oak, tall spire, and a wind-crooked fork: genuinely different outer silhouettes.
   const silhouettes=[
@@ -107,6 +107,10 @@ function bush(c,n,time) {
   if(!n.depleted)for(const [x,y] of [[-24,-15],[-10,-28],[8,-21],[25,-12],[-3,-7],[20,-31]].slice(0,n.berries)) {
     ellipse(c,x,y,4.1,4.3,P.berry,P.berryDark);ellipse(c,x-1,y-1.5,1.2,1.2,P.berryLight);
   }
+  if(n.gathering) {
+    shape(c,'M 15 -12 Q 9 -24 14 -31 M 14 -27 Q 23 -36 29 -30',null,P.pineRim,1.6);
+    for(const [x,y] of [[12,-34],[17,-32],[14,-28]]){ellipse(c,x,y,3,3,'#c8324a',P.berryDark);ellipse(c,x-.7,y-1,.8,.8,'#f1d9bb');}
+  }
   c.restore();
 }
 
@@ -143,24 +147,31 @@ function palisade(c,s,warm=false) {
     ellipse(c,x-1,-26,2.2,4,P.barkDark);
   }
   shape(c,'M -35 -29 Q 0 -24 35 -29 M -35 -25 Q 0 -20 35 -25 M -35 -10 Q 0 -5 35 -10',null,P.rope,2.5);
+  if(s.gnawed) {
+    shape(c,'M -31 -30 L 5 -30 L 5 -25 L -31 -25 Z',P.barkLight,P.barkDark,1);
+    shape(c,'M -31 -29 L -24 -27 L -18 -30 L -11 -26 L -4 -29 L 4 -27',null,'#f1dab0',1.4);
+    shape(c,'M -23 -30 L -21 -37 L -17 -30 Z M -13 -30 L -9 -35 L -7 -29 Z M -3 -30 L 2 -36 L 2 -29 Z',P.cut,P.barkDark,0.7);
+    shape(c,'M -21 -31 L -20 -35 M -10 -31 L -9 -33 M 0 -31 L 1 -34',null,'#f1dab0',0.9);
+  }
   shape(c,'M 18 -29 L 24 -20 L 18 -17',null,P.woodRim,1.5);
   c.restore();
 }
 
-function emberPlume(c,time,id,height,bend) {
+function emberPlume(c,time,id,height,bend,count=8) {
   c.save();c.globalCompositeOperation='screen';
-  for(let i=0;i<8;i++) {
-    const t=(i/8+time*0.17+(id||0)*0.031)%1;
-    const x=bend*t*t+Math.sin(i*4.7+time*1.5)*12*(1-t),y=-height*t;
-    c.globalAlpha=(1-t)*0.8;c.shadowColor=P.flameOrange;c.shadowBlur=i===0?3:0;
-    shape(c,`M ${x} ${y+4} Q ${x+2} ${y+1} ${x+3} ${y-3}`,null,i%4===0?P.flameCore:P.flameOrange,i%3===0?2:1.2);
+  for(let i=0;i<count;i++) {
+    const t=(i/count+time*0.17+(id||0)*0.031)%1;
+    const x=bend*t*t+Math.sin(i*4.7+time*1.5)*9*(1-t),y=-height*t;
+    c.globalAlpha=(1-t)*0.85;c.shadowColor=P.flameOrange;c.shadowBlur=i%3===0?2:0;
+    ellipse(c,x,y,i%3===0?0.9:0.65,i%2?0.8:1.1,i%4===0?P.flameCore:P.flameOrange);
   }
   c.restore();
 }
 
 function beacon(c,b,time,phase='day') {
   c.save();beaconFrame(c,b);
-  const stone=phase==='dusk'?'#8d8f9c':P.rock,stoneLight=phase==='dusk'?'#b8bcc7':P.rockLight,stoneShade=phase==='dusk'?'#656b7b':P.rockShade;
+  const night=phase==='night';
+  const stone=night?'#343744':phase==='dusk'?'#8d8f9c':P.rock,stoneLight=night?'rgba(150,160,220,0.15)':phase==='dusk'?'#b8bcc7':P.rockLight,stoneShade=night?'#292d39':phase==='dusk'?'#656b7b':P.rockShade;
   if(b.burning) {
     const glow=c.createRadialGradient(0,-183,5,0,-183,112);
     glow.addColorStop(0,'rgba(255,153,42,0.40)');glow.addColorStop(1,P.clear);
@@ -178,23 +189,24 @@ function beacon(c,b,time,phase='day') {
     shape(c,`M ${-w+3} ${y-18} L ${-w+17} ${y-18} L ${-w+15} ${y-5} L ${-w+2} ${y-4} Z`,stoneLight,null);
     shape(c,`M ${w-15} ${y-20} L ${w-2} ${y-20} L ${w} ${y-1} L ${w-17} ${y-1} Z`,P.rockDark,null);
     if(b.burning) {
-      if(phase!=='dusk') { c.fillStyle=`rgba(255,161,76,${0.09+row*0.035})`;c.fillRect(-w+2,y-20,w*2-4,19); }
-      shape(c,phase==='dusk'?`M ${-w+2} ${y-20} L ${w-3} ${y-20} M ${-w+2} ${y-19} L ${-w+1} ${y-9}`:`M ${-w+1} ${y} L ${-w+2} ${y-21} L ${w-3} ${y-21}`,null,'rgba(255,180,110,0.55)',2);
+      if(phase!=='dusk'&&!night) { c.fillStyle=`rgba(255,161,76,${0.09+row*0.035})`;c.fillRect(-w+2,y-20,w*2-4,19); }
+      if(!night)shape(c,phase==='dusk'?`M ${-w+2} ${y-20} L ${w-3} ${y-20} M ${-w+2} ${y-19} L ${-w+1} ${y-9}`:`M ${-w+1} ${y} L ${-w+2} ${y-21} L ${w-3} ${y-21}`,null,'rgba(255,180,110,0.55)',2);
+      if(night&&row>=4)shape(c,`M ${w-13} ${y-20} L ${w-2} ${y-20} L ${w-1} ${y-3}`,null,'rgba(255,168,86,0.45)',2);
     }
     if(row%2===0)shape(c,`M ${-w+2} ${y+1} Q ${-w+11} ${y-4} ${-w+24} ${y+1} L ${-w+20} ${y+6} L ${-w+12} ${y+4} L ${-w+10} ${y+12} L ${-w+6} ${y+7} L ${-w+2} ${y+7} Z`,P.moss,null);
   }
   shape(c,'M -55 -162 L -59 -178 L -43 -181 L -32 -170 L -22 -183 L -12 -179 L -2 -174 L 19 -181 L 29 -170 L 50 -177 L 58 -165 L 48 -151 L -45 -151 Z',stone,P.rockDark,2);
   shape(c,'M -48 -166 Q 0 -148 50 -166 Q 40 -153 0 -152 Q -34 -153 -48 -166 Z',P.rockDark,P.inkSoft,1);
-  shape(c,'M -49 -176 L -43 -180 L -33 -171 M -18 -179 L -8 -175 M 28 -170 L 48 -176',null,P.rockLight,2);
+  shape(c,'M -49 -176 L -43 -180 L -33 -171 M -18 -179 L -8 -175 M 28 -170 L 48 -176',null,night?'rgba(150,160,220,0.15)':P.rockLight,2);
   // A split ember rune; only a repaired heart shines.
   c.save();if(b.burning){c.shadowColor=P.flameOrange;c.shadowBlur=14;}
   shape(c,'M -2 -57 L -10 -69 L -2 -83 L -8 -97 L 1 -111 L 9 -99 L 3 -85 L 11 -73 L 4 -58 Z',b.repaired?P.flameOrange:P.rockDark,P.rockShade,1);c.restore();
   if(!b.repaired)shape(c,'M 16 -133 L 6 -116 L 11 -109 L 0 -93 L 5 -83 L -7 -62 L -3 -44',null,P.rockDark,2);
-  shape(c,'M -72 2 L -82 -12 L -74 -28 L -60 -26 L -51 -5 Z M 55 4 L 59 -22 L 79 -20 L 87 -5 L 80 6 Z',P.rock,P.rockDark,1.6);
+  shape(c,'M -72 2 L -82 -12 L -74 -28 L -60 -26 L -51 -5 Z M 55 4 L 59 -22 L 79 -20 L 87 -5 L 80 6 Z',night?stone:P.rock,P.rockDark,1.6);
   shape(c,'M -81 -12 L -74 -27 L -60 -25 L -67 -13 Z M 59 -22 L 78 -20 L 70 -13 L 59 -13 Z',stoneLight,null);
   shape(c,'M -56 4 Q -31 -4 -16 2 L -19 9 L -44 13 Z',P.moss,null);
-  if(b.burning){c.save();c.translate(0,-166);ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,59+b.flicker*8,b.flicker);c.restore();}
-  if(b.burning)shape(c,'M -68 -8 L -55 -22 L -47 -149 L -55 -162 L -57 -175',null,'#ffb066',2.8);
+  if(b.burning){c.save();c.translate(0,-166);ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,night?22:59+b.flicker*8,b.flicker);c.restore();}
+  if(b.burning)shape(c,night?'M 47 -177 L 57 -175 L 58 -165':'M -68 -8 L -55 -22 L -47 -149 L -55 -162 L -57 -175',null,night?'rgba(255,168,86,0.45)':'#ffb066',night?2:2.8);
   c.restore();
 }
 
@@ -253,7 +265,7 @@ function wanderer(c,p,w,time) {
     shape(c,'M 0 -5 L 7 -9 L 14 -5 L 17 3 L 12 7 L 7 2 L 2 1 Z',P.teal,P.ink,1);
     shape(c,'M 10 -4 L 15 -6 L 19 1 L 14 5 Z',P.scarf,P.ink,0.7);
     c.translate(13,3);
-    if(action===1)shape(c,'M 8 -34 Q 35 -23 32 6 M 12 -38 Q 40 -25 37 8',null,'rgba(255,206,144,0.25)',2);
+    if(action===1)shape(c,'M -18 -12 Q 13 -31 28 9 Q 17 -21 -18 -12 Z','rgba(242,235,214,0.62)',null);
     c.rotate(action<0?0.35:[0.35,1.55,2.0][action]);
     shape(c,'M -2 12 L -2 -24 L 2 -24 L 2 12 Z',P.barkLight,P.ink,1.3);
     shape(c,'M -3 -23 L 9 -27 Q 8 -20 16 -15 L 0 -11 L -4 -16 Z','#b6bcc6',P.ink,1.3);
@@ -271,44 +283,141 @@ function wanderer(c,p,w,time) {
   c.restore();
 }
 
+// Side-profile anatomy in shoulder heights. Each pose has its own articulated limbs,
+// spine, ruff and tail; changing pose never rotates a single flattened silhouette.
+const wolfPoses={
+  prowl:{head:[0.57,-0.70],
+    body:'M -1.12 -.92 Q -.96 -1.02 -.70 -.96 Q -.24 -.88 .15 -1.02 L .38 -1.06 Q .59 -.88 .48 -.62 L .38 -.44 Q .17 -.42 -.01 -.48 Q -.59 -.55 -.93 -.49 Q -1.18 -.55 -1.12 -.92 Z',
+    dorsal:'M -1.10 -.92 Q -.94 -1.02 -.70 -.96 Q -.24 -.88 .15 -1.02 L .38 -1.06 L .40 -.88 Q .02 -.78 -.42 -.82 L -.94 -.80 Z',
+    tail:'M -1.09 -.90 Q -1.37 -.76 -1.50 -.45 Q -1.70 -.13 -1.99 -.20 Q -2.22 -.27 -2.12 -.46 Q -2.09 -.32 -1.98 -.36 L -1.93 -.45 L -1.91 -.37 L -1.83 -.46 L -1.83 -.40 Q -1.59 -.60 -1.48 -.82 Q -1.32 -1.02 -1.09 -1.10 Z',
+    farHind:'M -.99 -.49 L -.83 -.30 L -1.00 -.15 L -1.01 -.03 L -.91 -.03 L -.90 0 L -1.12 0 L -1.11 -.17 L -.93 -.32 L -1.13 -.48 Z',
+    farFront:'M .21 -.49 L .32 -.32 L .26 -.14 L .34 -.06 L .40 -.04 L .40 0 L .16 0 L .14 -.16 L .19 -.33 L .10 -.48 Z',
+    nearHind:'M -.96 -.48 Q -.69 -.42 -.64 -.28 L -.84 -.13 L -.85 -.03 L -.74 -.02 L -.74 .01 L -.96 .01 L -.98 -.15 L -.82 -.31 L -1.12 -.48 Z',
+    nearFront:'M .36 -.50 L .48 -.33 L .42 -.18 L .55 -.06 L .65 -.03 L .65 0 L .42 0 L .28 -.17 L .34 -.34 L .23 -.49 Z',
+    ruff:'M .13 -.99 L .35 -1.10 L .36 -1.02 L .51 -1.05 L .47 -.96 L .67 -.91 L .60 -.85 L .71 -.76 L .63 -.73 L .63 -.60 L .53 -.63 L .48 -.45 L .41 -.51 L .37 -.39 L .28 -.55 L .23 -.68 L .13 -.73 L .20 -.78 L .05 -.83 L .14 -.88 L .03 -.93 Z',
+    legRim:'M -.97 -.49 L -.75 -.31 L -.94 -.15 L -.93 -.03 M .40 -.44 L .37 -.24 L .49 -.16'},
+  lunge:{head:[0.71,-0.83],
+    body:'M -1.22 -.94 Q -.94 -1.03 -.66 -.98 Q -.24 -.92 .17 -1.06 L .43 -1.10 Q .67 -.92 .54 -.66 L .42 -.48 Q .15 -.44 -.06 -.50 Q -.67 -.58 -1.02 -.49 Q -1.27 -.58 -1.22 -.94 Z',
+    dorsal:'M -1.21 -.94 Q -.94 -1.03 -.66 -.98 Q -.24 -.92 .17 -1.06 L .43 -1.10 L .43 -.91 Q -.02 -.82 -.48 -.85 L -1.04 -.81 Z',
+    tail:'M -1.19 -.88 Q -1.60 -.91 -1.90 -1.03 L -2.23 -1.16 L -2.17 -1.18 L -2.24 -1.23 L -2.09 -1.20 L -2.13 -1.26 Q -1.71 -1.08 -1.19 -1.03 Z',
+    farHind:'M -1.06 -.48 L -1.16 -.30 L -1.39 -.15 L -1.45 -.04 L -1.34 -.03 L -1.34 0 L -1.56 0 L -1.53 -.15 L -1.30 -.34 L -1.24 -.51 Z',
+    farFront:'M .30 -.55 L .51 -.46 L .65 -.31 L .82 -.12 L .97 -.08 L 1.00 -.03 L .81 .01 L .62 -.05 L .42 -.26 L .23 -.48 Z',
+    nearHind:'M -.94 -.48 L -.87 -.29 L -1.11 -.14 L -1.18 -.03 L -1.07 -.02 L -1.06 .01 L -1.29 .01 L -1.27 -.14 L -1.04 -.33 L -1.14 -.50 Z',
+    nearFront:'M .44 -.57 L .62 -.45 L .79 -.28 L .98 -.10 L 1.14 -.06 L 1.16 -.01 L .96 .02 L .75 -.04 L .52 -.27 L .30 -.50 Z',
+    ruff:'M .14 -1.02 L .40 -1.14 L .42 -1.07 L .60 -1.10 L .55 -1.00 L .76 -.99 L .70 -.90 L .82 -.85 L .73 -.79 L .74 -.65 L .62 -.69 L .56 -.49 L .47 -.55 L .42 -.43 L .30 -.57 L .23 -.73 L .12 -.78 L .21 -.83 L .06 -.88 L .17 -.92 L .04 -.98 Z',
+    legRim:'M -1.00 -.48 L -.98 -.33 L -1.20 -.14 L -1.25 -.02 M .45 -.49 L .60 -.32 L .94 -.04'},
+  bite:{head:[1.14,-0.50],
+    body:'M -1.14 -.75 Q -.96 -.86 -.69 -.82 Q -.25 -.82 .15 -.98 L .37 -1.01 Q .62 -.84 .52 -.62 L .39 -.43 Q .12 -.38 -.09 -.43 Q -.62 -.38 -.98 -.30 Q -1.20 -.45 -1.14 -.75 Z',
+    dorsal:'M -1.13 -.75 Q -.96 -.86 -.69 -.82 Q -.25 -.82 .15 -.98 L .37 -1.01 L .43 -.84 Q -.08 -.68 -.58 -.68 L -.99 -.61 Z',
+    tail:'M -1.10 -.73 Q -1.43 -.53 -1.55 -.21 Q -1.80 .03 -2.03 -.06 L -2.15 -.20 L -2.05 -.17 L -2.08 -.27 L -1.96 -.20 Q -1.71 -.22 -1.60 -.49 Q -1.40 -.85 -1.10 -.87 Z',
+    farHind:'M -1.03 -.40 L -.80 -.25 L -1.00 -.16 L -1.05 -.10 L -.95 -.09 L -.95 -.06 L -1.14 -.06 L -1.12 -.22 L -.98 -.29 L -1.18 -.44 Z',
+    farFront:'M .22 -.58 L .59 -.49 L .84 -.48 L .94 -.49 L .94 -.43 L .78 -.41 L .53 -.39 L .17 -.45 Z',
+    nearHind:'M -.94 -.36 L -.71 -.19 L -.88 -.10 L -.89 -.04 L -.78 -.03 L -.78 .01 L -.99 .01 L -1.02 -.14 L -.91 -.24 L -1.09 -.40 Z',
+    nearFront:'M .40 -.60 L .64 -.38 L .91 -.39 L 1.02 -.43 L 1.04 -.38 L .95 -.31 L .60 -.29 L .29 -.44 Z',
+    ruff:'M .10 -.95 L .35 -1.04 L .37 -.97 L .52 -.98 L .50 -.87 L .67 -.80 L .62 -.74 L .78 -.63 L .69 -.57 L .67 -.46 L .54 -.49 L .49 -.37 L .40 -.44 L .36 -.35 L .25 -.51 L .16 -.65 L .06 -.71 L .15 -.76 L .01 -.83 L .13 -.87 Z',
+    legRim:'M -.94 -.33 L -.80 -.20 L -.96 -.11 L -.95 -.03 M .44 -.50 L .62 -.34 L .96 -.37'}
+};
+
+wolfPoses.spring={...wolfPoses.prowl,
+  tail:'M -1.08 -.89 Q -1.30 -.70 -1.27 -.50 Q -1.22 -.30 -1.43 -.25 Q -1.62 -.20 -1.80 -.29 L -1.84 -.34 Q -1.62 -.33 -1.45 -.36 Q -1.20 -.40 -1.31 -.65 Q -1.40 -.84 -1.08 -1.07 Z',
+  nearFront:'M .36 -.50 Q .55 -.46 .61 -.32 L .54 -.18 L .68 -.14 L .78 -.16 L .79 -.11 L .61 -.08 L .44 -.14 L .36 -.25 L .28 -.39 Z'};
+wolfPoses.wallProwl={...wolfPoses.prowl,head:[.57,-1.05]};
+
+function wolfShadow(c,w,lights) {
+  const h=58*(w.scale||1),fires=lights.filter(l=>l.kind!=='lantern');
+  let nearest=null,distance=Infinity;
+  for(const fire of fires){const d=Math.hypot(w.x-fire.x,w.y-fire.y);if(d<distance){distance=d;nearest=fire;}}
+  const dx=nearest?(w.x-nearest.x)/(distance||1)*7:3,dy=nearest?(w.y-nearest.y)/(distance||1)*7:3;
+  c.save();c.translate(w.x+dx-w.facing*h*.34,w.y+dy+2);c.scale(1,.19);
+  const r=h*1.5*1.3/2,fade=c.createRadialGradient(0,0,0,0,0,r);
+  fade.addColorStop(0,'rgba(20,18,40,0.35)');fade.addColorStop(.38,'rgba(20,18,40,0.23)');fade.addColorStop(1,P.clear);
+  ellipse(c,0,0,r,r,fade);c.restore();
+  if(w.contactShadow)for(const [localX,alpha] of [[-.96,.34],[-.68,.31],[.34,.30]]) {
+    const x=w.x+w.facing*localX*h*.8,foot=13*(w.scale||1);
+    c.save();c.translate(x,w.y+2);c.scale(1,.22);
+    const contact=c.createRadialGradient(0,0,0,0,0,foot);
+    contact.addColorStop(0,`rgba(20,18,31,${alpha})`);contact.addColorStop(.45,`rgba(20,18,31,${alpha*.55})`);contact.addColorStop(1,P.clear);
+    ellipse(c,0,0,foot,foot,contact);c.restore();
+  }
+}
+
 function wolf(c,w,time,eyesOnly=false,fireRim=0) {
-  const lunge=w.mode==='lunge',scale=(w.scale||1)*(lunge?1.12:1),walk=Math.sin(w.phase*6),stride=walk*5;
-  c.save();c.translate(w.x,w.y);c.scale(w.facing*scale,scale);c.translate(0,lunge?-9:Math.abs(walk)*1.2);
+  const pose=wolfPoses[w.pose||w.mode]||wolfPoses.prowl,h=58,scale=w.scale||1,lunge=pose===wolfPoses.lunge,bite=pose===wolfPoses.bite;
+  const [hx,hy]=pose.head;
+  c.save();c.translate(w.x,w.y);c.scale(w.facing*scale*h*.88,scale*h);
   if(!eyesOnly) {
-    if(lunge)shape(c,'M -72 -4 Q -64 -22 -48 -24',null,'rgba(211,223,239,0.65)',2);
-    // Far legs precede the level back. Elbows bend forward; the hocks break backward.
-    shape(c,lunge?'M -20 -20 L -35 -11 L -47 -9 L -55 -3 L -49 -3 L -43 -6 L -31 -7 L -14 -17 Z':`M -24 -22 L ${-32-stride} -9 L ${-25-stride} -4 L ${-25-stride} 7 L ${-18-stride} 7 L ${-20-stride} 4 L ${-21-stride} -5 L -14 -19 Z`,P.wolfShade,P.nightDeep,1);
-    shape(c,lunge?'M 12 -23 L 24 -17 L 42 -14 L 49 -8 L 43 -7 L 38 -11 L 22 -11 L 9 -17 Z':`M 10 -24 L ${16+stride} -12 L ${12+stride} 6 L ${20+stride} 6 L ${20+stride} 3 L ${17+stride} 2 L ${22+stride} -12 L 18 -25 Z`,P.wolfShade,P.nightDeep,1);
-    // One hanging curve of tail, a long almost level spine, a tucked abdomen and deep chest.
-    shape(c,'M -27 -30 Q -42 -27 -43 -12 Q -43 -3 -51 -2 Q -45 5 -39 -2 Q -33 -9 -33 -20 L -23 -24 Z',P.wolf,P.nightDeep,1);
-    shape(c,'M -31 -28 Q -28 -34 -18 -34 L 9 -35 L 18 -38 L 26 -32 L 29 -21 L 24 -10 L 17 -9 L 8 -22 Q -3 -24 -14 -18 L -25 -17 L -31 -22 Z',P.wolf,P.wolfShade,1.2);
-    shape(c,'M -28 -30 Q -15 -34 9 -33 L 18 -36 L 24 -30 L 19 -26 L -3 -28 L -22 -25 Z',P.wolfLight,null);
-    shape(c,lunge?'M -24 -21 L -14 -18 L -32 -7 L -47 0 L -55 1 L -54 -3 L -44 -6 L -30 -15 Z':`M -25 -22 L -15 -19 L ${-9+stride} -9 L ${-19+stride} 4 L ${-19+stride} 8 L ${-9+stride} 8 L ${-8+stride} 5 L ${-14+stride} 3 L ${-4+stride} -10 L -13 -23 Z`,P.wolf,P.wolfLight,1);
-    shape(c,lunge?'M 18 -24 L 25 -22 L 32 -14 L 49 -8 L 57 -6 L 57 -2 L 48 -3 L 28 -9 L 18 -17 Z':`M 18 -24 L 26 -23 L ${23-stride} -10 L ${28-stride} 4 L ${35-stride} 6 L ${34-stride} 9 L ${24-stride} 8 L ${17-stride} -10 Z`,P.wolf,P.wolfLight,1);
-    // The mane is an uneven fall of pale fur over the shoulder and full chest.
-    if(!w.silhouette)shape(c,'M 6 -34 L 14 -39 L 16 -35 L 21 -37 L 23 -32 L 29 -29 L 27 -23 L 29 -19 L 25 -16 L 24 -10 L 20 -12 L 19 -8 L 15 -17 L 12 -24 L 7 -27 L 11 -29 Z',P.wolfMane,null);
-    // The skull is carried low and forward of the shoulders; two upright ears, long narrow muzzle.
-    shape(c,'M 24 -28 L 27 -43 L 33 -32 L 39 -41 L 42 -28 L 47 -25 L 60 -22 L 63 -19 L 60 -15 L 47 -16 L 38 -20 L 31 -19 L 25 -22 Z',P.wolf,P.wolfLight,1);
-    shape(c,'M 29 -38 L 32 -32 L 29 -33 Z M 39 -36 L 40 -29 L 36 -31 Z',P.wolfLight,null);
-    shape(c,'M 35 -27 Q 40 -31 46 -25 L 56 -22 L 45 -22 L 37 -23 Z',P.wolfLight,null);
-    if(lunge) {
-      shape(c,'M 43 -17 L 60 -17 L 56 -10 L 46 -11 L 39 -16 Z',P.nightDeep,null);
-      shape(c,'M 41 -14 L 48 -11 L 58 -12 L 55 -7 L 46 -9 L 39 -15 Z',P.wolf,P.wolfLight,0.8);
-      shape(c,'M 46 -17 L 48 -13 L 49 -17 Z M 56 -17 L 56 -13 L 59 -17 Z',P.bone,null);
-    } else shape(c,'M 45 -16 L 60 -17',null,P.nightDeep,1);
-    ellipse(c,61,-20,2.6,1.8,P.nightDeep);
-  } else {
-    c.globalAlpha=0.85;
-    if(!w.silhouette)shape(c,'M -28 -32 Q -18 -35 8 -35 L 15 -38 M 27 -42 L 31 -34 M 38 -40 L 41 -29 M -32 -25 Q -40 -19 -40 -11',null,P.wolfRim,1.5);
-    if(fireRim>0&&!w.silhouette) {
-      c.globalAlpha=Math.min(0.85,fireRim+0.22);
-      shape(c,'M 27 -25 L 25 -16 L 21 -10 M 43 -17 L 59 -16',null,'#ffb066',1.5);
+    const fur=c.createLinearGradient(0,-1.1,0,-.35);fur.addColorStop(0,'#707a91');fur.addColorStop(.42,'#535f77');fur.addColorStop(1,'#38445b');
+    // Both pairs keep their jointed legs and soles on the same ground plane.
+    shape(c,pose.tail,'#45516b','#202a40',.018);
+    shape(c,pose.farHind,'#495469','#202a40',.018);shape(c,pose.farFront,'#495469','#202a40',.018);
+    shape(c,pose.body,fur,'#263047',.021);
+    shape(c,pose.dorsal,'#303a53',null);
+    shape(c,'M .13 -.57 Q .30 -.60 .45 -.52 L .40 -.44 Q .17 -.41 .01 -.48 Z','#929aaa',null);
+    shape(c,pose.nearHind,fur,'#273148',.019);shape(c,pose.nearFront,fur,'#273148',.019);
+    shape(c,pose.legRim,null,'#929db2',.019);
+    shape(c,pose.ruff,'#8e96a6','#46526b',.012);
+    if(bite) {
+      shape(c,'M .48 -.79 Q .84 -.79 1.18 -.65 L 1.18 -.43 L .99 -.40 L .63 -.51 L .47 -.48 Z',fur,'#46526b',.014);
+      shape(c,'M .59 -.58 L 1.12 -.44 L .99 -.40 L .63 -.51 Z','#a4a8b2',null);
     }
-    c.globalAlpha=1;c.shadowColor=P.eyes;c.shadowBlur=4;
-    ellipse(c,38,-26,1.8,1.25,P.eyes);ellipse(c,44,-24.7,1.45,1.15,P.eyes);c.shadowBlur=0;
-    ellipse(c,38,-26,0.55,0.7,'#f3ffe5');ellipse(c,44,-24.7,0.5,0.6,'#f3ffe5');
+    shape(c,bite?'M .24 -.92 L .38 -.94 L .42 -.79 L .56 -.69 L .46 -.61 L .38 -.71 L .29 -.74 Z':'M .27 -1.04 L .41 -1.01 L .43 -.85 L .59 -.77 L .48 -.68 L .39 -.78 L .30 -.80 Z','#b3b4ba',null);
+    // Shoulder, rib and haunch marks follow the planes rather than filling them black.
+    shape(c,'M -.95 -.83 Q -.75 -.77 -.80 -.62 M -.62 -.85 L -.50 -.76 M -.38 -.85 L -.27 -.76 M -.14 -.87 L -.02 -.79',null,'rgba(160,172,192,.35)',.017);
+    if(w.warmRim)shape(c,'M 1.17 -.61 L .91 -.67 L .69 -.78 L .49 -.96 L .34 -.79 L .31 -.50 L .45 -.07',null,'rgba(255,170,90,0.5)',2/(1.38*scale*h));
+    c.save();c.translate(hx,hy);
+    // Far ear behind the skull; both stand .22h high and lean back.
+    shape(c,'M .04 -.10 L -.035 -.35 L .16 -.16 Z','#3d4960','#222c43',.017);
+    shape(c,'M -.035 -.03 Q -.04 -.18 .11 -.16 Q .21 -.18 .28 -.09 L .48 -.045 Q .54 -.025 .52 .025 L .48 .065 L .27 .065 L .18 .14 L .025 .12 L -.055 .04 Z',fur,'#263047',.018);
+    shape(c,'M .13 -.13 L .105 -.37 L .285 -.15 Z','#66738b','#263047',.018);
+    shape(c,'M .155 -.19 L .143 -.31 L .23 -.17 Z','#a1a1ad',null);
+    shape(c,'M .20 -.085 L .30 -.065 L .47 -.025 L .46 .035 L .27 .025 L .18 .07 L .085 .07 Z','#a4a8b2',null);
+    // A narrow muzzle, separate lower jaw, and front fangs: never a triangular beak.
+    if(!bite)shape(c,lunge?'M .20 .065 L .49 .055 L .46 .23 L .29 .22 L .17 .13 Z':'M .21 .065 L .50 .06 L .48 .12 L .29 .13 L .18 .10 Z','#141d30',null);
+    shape(c,lunge?'M .19 .12 L .32 .20 L .47 .20 Q .50 .23 .45 .27 L .29 .25 L .15 .15 Z':'M .18 .11 L .32 .13 L .49 .105 L .48 .16 L .29 .18 L .15 .13 Z','#414d65','#263047',.012);
+    shape(c,'M .355 .06 L .380 .125 L .400 .06 Z M .455 .055 L .470 .112 L .493 .055 Z','#f1e4c8',null);
+    ellipse(c,.51,.008,.040,.030,'#131d30');
+    shape(c,'M .21 -.12 L .30 -.09',null,'#283249',.027);
+    c.restore();
+  } else {
+    c.globalAlpha=.52;
+    shape(c,pose===wolfPoses.bite?'M -1.10 -.76 Q -.72 -.88 -.25 -.87 L .18 -.98':'M -1.10 -.95 Q -.75 -1.02 -.36 -.94 Q -.05 -.94 .20 -1.06',null,'#9aaac7',.016);
+    shape(c,pose.legRim,null,'#8c9dbd',.014);
+    c.save();c.translate(hx,hy);
+    shape(c,'M -.035 -.35 L .04 -.12 M .105 -.37 L .13 -.16 M .29 -.07 L .48 -.035',null,'#aab8cf',.014);
+    if(fireRim>0){c.globalAlpha=Math.min(.75,fireRim+.20);shape(c,'M .02 .10 L .18 .14 M .28 .04 L .48 .04',null,'#ffb066',.017);}
+    c.globalAlpha=1;c.shadowColor='#ffb066';c.shadowBlur=3;
+    const eyes=w.threeQuarter?[[.18,-.045],[.265,-.025]]:[[.245,-.045]];
+    for(const [x,y] of eyes) {
+      shape(c,`M ${x-.023} ${y} Q ${x} ${y-.022} ${x+.023} ${y} Q ${x} ${y+.015} ${x-.023} ${y} Z`,'#ffb066',null);
+      c.shadowBlur=0;ellipse(c,x+.003,y,.006,.013,'#251d29');ellipse(c,x-.008,y-.007,.007,.007,'#fff3d0');
+    }
+    c.restore();
   }
   c.restore();
+}
+
+function woodPile(c,e) {
+  c.save();c.translate(e.x,e.y-3);
+  c.save();c.scale(1,.25);const fade=c.createRadialGradient(5,5,0,5,5,36);fade.addColorStop(0,'rgba(20,18,40,.30)');fade.addColorStop(1,P.clear);ellipse(c,5,5,36,36,fade);c.restore();
+  for(const [x,y] of [[-15,2],[0,5],[15,8],[0,-8]]) {
+    c.save();c.translate(x,y);c.rotate(-.35);
+    shape(c,'M -7 -5 L 19 -5 L 22 4 L -7 5 Z',P.barkLight,P.barkDark,1);
+    shape(c,'M -1 -3 L 15 -3 M 1 1 L 17 1',null,P.trunk,1);
+    ellipse(c,-7,0,4.7,5.2,P.cut,P.barkDark);ellipse(c,-7,0,2.1,3.0,'#edd3a0');
+    shape(c,'M -7 -3 L -7 0 L -5 2',null,P.barkLight,.7);c.restore();
+  }
+  c.restore();
+}
+
+function packEyes(c,g,project) {
+  for(const eyes of g.world.packEyes||[]) {
+    const p=project(eyes);c.save();c.translate(p.x,p.y);c.globalAlpha=eyes.alpha??.65;
+    for(const x of [-3.5,3.5]) {
+      const halo=c.createRadialGradient(x,0,0,x,0,5);halo.addColorStop(0,'rgba(255,176,102,.32)');halo.addColorStop(1,P.clear);ellipse(c,x,0,5,5,halo);
+      shape(c,`M ${x-1.1} 0 Q ${x} -1.15 ${x+1.1} 0 Q ${x} .8 ${x-1.1} 0 Z`,'#ffb066',null);
+    }
+    c.restore();
+  }
 }
 
 function deer(c,d,time) {
@@ -324,6 +433,78 @@ function deer(c,d,time) {
   shape(c,'M 30 -41 L 34 -38 L 36 -24 L 31 -20 Z',P.bone,null);
   shape(c,'M -18 -32 Q -1 -36 17 -31 L 25 -43',null,'#efd19a',1.5);
   ellipse(c,41,-45,1.5,1.6,P.ink);ellipse(c,49,-40,2,1.6,P.barkDark);c.restore();
+}
+
+function hare(c,h) {
+  const s=h.scale||0.55;c.save();c.translate(h.x,h.y);c.scale(h.facing*s,s);
+  ellipse(c,-2,1,21,5,'rgba(26,31,29,0.22)');
+  shape(c,'M -20 -3 Q -28 -13 -20 -26 Q -11 -40 2 -34 Q 14 -27 12 -12 Q 10 -4 1 -1 Z','#9a805c','#483e31',1.4);
+  shape(c,'M -14 -7 Q -12 -20 -4 -25 Q 6 -23 8 -12 Q 4 -5 -5 -4 Z','#dfc99f',null);
+  shape(c,'M 1 -23 Q 3 -36 14 -39 L 24 -35 L 27 -27 L 20 -21 L 11 -20 L 6 -13 Z','#a58a65','#483e31',1.3);
+  shape(c,'M 12 -37 Q 8 -55 15 -67 Q 23 -63 22 -45 L 20 -36 Z','#a58a65','#483e31',1.2);
+  shape(c,'M 19 -37 Q 20 -53 29 -59 Q 34 -50 26 -35 Z','#b39a72','#483e31',1.2);
+  shape(c,'M 15 -42 Q 14 -55 17 -62 M 24 -41 Q 27 -51 29 -55',null,'#d9b9a1',1.2);
+  shape(c,'M 10 -29 Q 15 -34 22 -30 L 24 -27 L 17 -24 L 10 -25 Z','#e1cba7',null);
+  ellipse(c,21,-32,1.6,1.8,'#241c18');ellipse(c,29,-28,2,1.4,'#52372d');
+  shape(c,'M -1 -13 L 8 -14 L 10 -4 L 15 -1 L 11 1 L 2 0 L 1 -6 M 7 -12 L 15 -14 L 17 -4 L 20 -1 L 15 1 L 8 0',null,'#766149',2.2);
+  ellipse(c,-21,-15,5,4,'#e4d3b0');c.restore();
+}
+
+function gatherBurst(c,g,project) {
+  const burst=g.world.gatherScene;if(!burst||g.shot!=='day')return;
+  const p=project(burst),size=burst.size||1;
+  const berries=[[42,-48],[58,-67],[74,-80],[92,-85],[109,-76],[124,-58]];
+  c.save();c.lineCap='round';
+  for(let i=0;i<berries.length;i++) {
+    const [dx,dy]=berries[i],x=p.x+dx*size,y=p.y+dy*size;
+    c.save();c.translate(x,y);c.rotate((i-2.5)*0.18);ellipse(c,0,0,2.35,2.35,'#c8324a');ellipse(c,-.65,-.75,.72,.72,'#f1d9bb');c.restore();
+  }
+  for(const [dx,dy,angle,color] of [[50,-59,-.7,'#638c4b'],[87,-94,.25,'#789b55'],[120,-48,-.25,'#527b45']]) {
+    c.save();c.translate(p.x+dx*size,p.y+dy*size);c.rotate(angle);
+    shape(c,'M -7 0 Q -2 -7 6 -3 Q 4 3 -4 4 Z',color,'#3e633e',0.7);
+    shape(c,'M -5 2 L 4 -2',null,'rgba(222,224,160,0.65)',0.65);c.restore();
+  }
+  const alpha=Math.max(0,(burst.alpha||.84)*(1-((g.tick-burst.started)*VIEW.step+(burst.age||0))/.9));
+  c.globalAlpha=alpha;text(c,'+2 BERRIES',p.x+50*size,p.y-(57*size+24),12,P.parchment,'center',FONT.ui);
+  c.restore();
+}
+
+function birds(c,g) {
+  for(const b of g.world.birds||[]) {
+    c.save();c.translate(b.x,b.y);c.rotate(b.tilt||0);c.scale(b.scale||1,b.scale||1);
+    shape(c,'M -8 2 Q -5 -4 -1 -1 Q 1 1 3 1 Q 6 -5 10 -2',null,'#31483a',1.8);
+    shape(c,'M -4 1 Q -2 -1 -1 0 M 3 0 Q 5 -2 7 -1',null,'#728258',0.8);
+    c.restore();
+  }
+}
+
+function buildScene(c,g) {
+  if(g.shot!=='craft'||!g.world.buildScene)return;
+  const {x,y}=g.world.buildScene;c.save();c.lineCap='round';c.lineJoin='round';
+  c.save();c.translate(x,y);c.scale(1,.24);
+  const shade=c.createRadialGradient(0,0,2,0,0,92);shade.addColorStop(0,'rgba(32,30,27,0.28)');shade.addColorStop(1,P.clear);ellipse(c,0,0,92,92,shade);c.restore();
+  for(const [px,py] of [[-62,-4],[-27,-1]]) {
+    shape(c,`M ${x+px-9} ${y+py} L ${x+px-9} ${y-56+py} L ${x+px} ${y-70+py} L ${x+px+9} ${y-56+py} L ${x+px+9} ${y+py} Z`,P.woodLight,P.ink,1.5);
+    shape(c,`M ${x+px+2} ${y+py-3} L ${x+px+2} ${y-55+py} L ${x+px+8} ${y-57+py} L ${x+px+8} ${y+py-2} Z`,P.trunk,null);
+    shape(c,`M ${x+px-8} ${y-56+py} L ${x+px} ${y-69+py} L ${x+px+8} ${y-56+py} Z`,P.cut,P.barkDark,0.8);
+  }
+  c.strokeStyle=P.rope;c.lineWidth=2;c.beginPath();c.moveTo(x-71,y-28);c.lineTo(x-18,y-29);c.stroke();
+  c.save();c.translate(x+11,y-35);c.rotate(.27);
+  shape(c,'M -9 33 L -10 -23 L 0 -38 L 10 -23 L 9 33 Z',P.woodLight,P.ink,1.5);
+  shape(c,'M 2 30 L 2 -23 L 9 -25 L 9 31 Z',P.trunk,null);
+  shape(c,'M -9 -23 L 0 -37 L 10 -23',null,P.cut,1);c.restore();
+  // A small turned clod breaks the clean ground line where the stake is landing.
+  shape(c,`M ${x+2} ${y-1} Q ${x+8} ${y-10} ${x+17} ${y-6} L ${x+26} ${y-2} L ${x+21} ${y+3} L ${x+6} ${y+3} Z`,'#80694b','#493c2d',1);
+  shape(c,`M ${x+10} ${y-8} L ${x+16} ${y-12} L ${x+21} ${y-7} M ${x+23} ${y+1} L ${x+28} ${y+4}`,null,'#b19870',1);
+  // Pale swing trail and the hammer poised above the lowered post.
+  c.strokeStyle='rgba(245,235,210,0.82)';c.lineWidth=2;c.beginPath();c.moveTo(x+16,y-66);c.quadraticCurveTo(x+48,y-102,x+66,y-54);c.stroke();
+  c.save();c.translate(x+63,y-44);c.rotate(-.42);
+  shape(c,'M -2 12 L 1 -12 L 5 -12 L 3 12 Z','#806247','#493c2d',1);
+  shape(c,'M -12 -17 L 12 -17 L 10 -8 L -11 -8 Z','#d3c9b2','#60584a',1.2);c.restore();
+  for(const [sx,sy,dx,dy] of [[64,-64,3,-4],[75,-58,4,-1],[57,-57,-2,-3]]) {
+    c.strokeStyle='#f4e7c7';c.lineWidth=1.6;c.beginPath();c.moveTo(x+sx-dx, y+sy-dy);c.lineTo(x+sx,y+sy);c.lineTo(x+sx+dx,y+sy+dy);c.stroke();
+  }
+  c.restore();
 }
 
 function torch(c,s) {
@@ -397,17 +578,24 @@ export function createRenderer(canvas,seed) {
     const nodes=g.world.nodes.filter(visible),structures=g.world.structures.filter(visible),creatures=g.world.creatures.filter(visible);
     c.save();c.setTransform(groundZoom,0,0,zoom,ox,oy);
     const phase=g.clock.phase;
+    // Broaden only the night ground projection, retaining the dark upper tree line.
+    const lightGame=phase==='night'?{...g,world:{...g.world,lights:g.world.lights.map(l=>l.kind==='beacon'?{...l,radius:210,visualRadius:74}:l)}}:g;
+    const lightProject=p=>{const v=project(p);if(phase==='night'&&lightGame.world.lights.some(l=>l.kind!=='beacon'&&p.x===l.x&&p.y===l.groundY))v.scale*=4/3;return v;};
     for(const n of nodes)shadow(c,n.x,n.y,n.kind==='tree'?43*n.size:32,n.kind==='tree'?14:9,phase,n.kind==='tree'?Math.min(170,140*n.size):40,g.world.beacon);
     for(const s of structures)if(s.kind==='wall')palisadeShadow(c,s,g.world.beacon);else shadow(c,s.x,s.y,33,11,phase,42,g.world.beacon);
     shadow(c,g.world.beacon.x,g.world.beacon.y+14/zoom,84*0.92,22,phase,195*0.92,g.world.beacon);
-    for(const animal of creatures)shadow(c,animal.x,animal.y,animal.kind==='wolf'?42:39,10,phase,48,g.world.beacon);
+    for(const animal of creatures) {
+      c.save();if(hero){c.translate(animal.x,0);c.scale(zoom/groundZoom,1);c.translate(-animal.x,0);}
+      if(animal.kind==='wolf')wolfShadow(c,animal,g.world.lights);else shadow(c,animal.x,animal.y,39,10,phase,48,g.world.beacon);
+      c.restore();
+    }
     shadow(c,g.player.x,g.player.y,24,9,phase,95,g.world.beacon);
     c.restore();
-    lighting.pools(c,g,project);
+    lighting.pools(c,lightGame,lightProject);
     distanceAir(c,g);
     a.setTransform(1,0,0,1,0,0);a.clearRect(0,0,VIEW.width,VIEW.height);a.lineCap='round';a.lineJoin='round';
     a.save();a.setTransform(groundZoom,0,0,zoom,ox,oy);
-    const entities=[...nodes,...structures,...creatures,g.world.beacon,{kind:'player',x:g.player.x,y:g.player.y},...g.world.pickups];
+    const entities=[...nodes,...structures,...creatures,...(g.world.hare?[g.world.hare]:[]),g.world.beacon,{kind:'player',x:g.player.x,y:g.player.y},...g.world.pickups];
     entities.sort((a,b)=>a.y-b.y||(a.id||0)-(b.id||0));
     for(const e of entities) {
       a.save();if(hero){a.translate(e.x,0);a.scale(zoom/groundZoom,1);a.translate(-e.x,0);}
@@ -420,15 +608,9 @@ export function createRenderer(canvas,seed) {
       else if(e.kind==='beacon')beacon(a,e,time,phase);
       else if(e.kind==='wolf'&&!e.silhouette)wolf(a,e,time);
       else if(e.kind==='deer')deer(a,e,time);
+      else if(e.kind==='hare')hare(a,e);
       else if(e.kind==='player')wanderer(a,g.player,g.world,time);
-      else if(e.count>0) {
-        drawIcon(a,e.kind,e.x,e.y-6,e.kind==='wood'?1.1:0.7);
-        if(e.kind==='wood') {
-          a.save();a.translate(e.x-15,e.y-8);a.rotate(-0.35);
-          shape(a,'M -5 -10 L -10 -3 L -1 -3 Z M 7 0 L 2 7 L 11 7 Z',P.cut,P.barkDark,0.8);
-          shape(a,'M -5 -8 L -5 -4 M 7 2 L 7 6',null,P.barkLight,0.8);a.restore();
-        }
-      }
+      else if(e.count>0) {if(e.kind==='wood')woodPile(a,e);else drawIcon(a,e.kind,e.x,e.y-6,0.7);}
       a.restore();
     }
     if(g.placement) {
@@ -437,7 +619,7 @@ export function createRenderer(canvas,seed) {
       a.globalAlpha=1;a.strokeStyle=p.valid?P.tealRim:P.danger;a.lineWidth=2;a.setLineDash([5,4]);a.beginPath();a.ellipse(p.x,p.y,BUILD[p.kind].radius+8,15,0,0,Math.PI*2);a.stroke();a.setLineDash([]);
     }
     a.restore();c.drawImage(actors,0,0);
-    lighting.apply(c,g,project);
+    lighting.apply(c,lightGame,lightProject);
     if(phase==='dusk'||phase==='night') {
       // The close lantern gives the wanderer's dyed cloth its own readable local colour.
       c.save();c.setTransform(groundZoom,0,0,zoom,ox,oy);if(hero){c.translate(g.player.x,0);c.scale(zoom/groundZoom,1);c.translate(-g.player.x,0);}c.globalAlpha=phase==='dusk'?0.74:0.42;
@@ -459,13 +641,13 @@ export function createRenderer(canvas,seed) {
         c.save();
         if(s.kind==='beacon') {
           beaconFrame(c,s);c.translate(0,-166);
-          ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,59+s.flicker*8,s.flicker);
+          ellipse(c,0,-1,43,8,P.flameOrange);ellipse(c,-1,-3,34,5,P.flame);flame(c,phase==='night'?22:59+s.flicker*8,s.flicker);
         } else if(s.kind==='campfire') { c.translate(s.x,s.y-10);flame(c,47+s.flicker*5,s.flicker); }
         else { c.translate(s.x,s.y-43);flame(c,27,s.flicker); }
         c.restore();
       }
       c.save();
-      if(s.kind==='beacon'){beaconFrame(c,s);c.translate(0,-166);emberPlume(c,time,17,48,25);}else{c.translate(s.x,s.y-30);emberPlume(c,time,s.id,63,20);}
+      if(s.kind==='beacon'){beaconFrame(c,s);c.translate(0,-166-(phase==='night'?23:65));emberPlume(c,time,17,phase==='night'?48:67,17,phase==='night'?6:10);}else{c.translate(s.x,s.y-30);emberPlume(c,time,s.id,63,20);}
       c.restore();
       c.restore();
     }
@@ -477,7 +659,9 @@ export function createRenderer(canvas,seed) {
       c.restore();
     }
     c.restore();
-    drawParticles(c,g,project,wolf);
+    packEyes(c,g,project);
+    drawParticles(c,g,project);
+    gatherBurst(c,g,project);buildScene(c,g);birds(c,g);
     weather(c,g,g.world.beacon.x*groundZoom+ox,(g.world.beacon.y-166*0.88*0.92)*zoom+oy+14,g.player.y*zoom+oy);
     foreground(c,g,project,phase==='night'?nightFringe:fringe);
     if(g.pointer.active&&!g.panel&&g.screen==='play') {

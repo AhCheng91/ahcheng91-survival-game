@@ -28,8 +28,8 @@ export function stepEffects(game, dt) {
     const dx=animal.x-hero.x,dy=animal.y-hero.y;
     const contact=tool==='spear'&&hero.action==='thrust'&&hero.actionTime>0.14&&animal.mode==='lunge'&&Math.hypot(dx,dy)<SURVIVOR.spearReach+58&&Math.cos(Math.atan2(dy,dx)-hero.aim)>0.9;
     if(hit||(contact&&!(animal.impactUntil>game.tick))) {
-      animal.impactX=animal.x+animal.facing*61;animal.impactY=animal.y-25;
-      animal.impactTick=game.tick;animal.impactUntil=game.tick+14;
+      animal.impactX=animal.x+animal.facing*.35*58*(animal.scale||1);animal.impactY=animal.y-.84*58*(animal.scale||1);
+      animal.impactTick=game.tick;animal.impactUntil=game.tick+9;
     }
     animal.effectHit=animal.hit;
   }
@@ -55,13 +55,7 @@ export function stepEffects(game, dt) {
   game.shake = Math.max(0, game.shake - FX.shakeDecay * dt);
 }
 
-export function drawParticles(ctx, game, project, paintWolf) {
-  if(paintWolf)for(const animal of game.world.creatures) {
-    if(animal.kind!=='wolf'||animal.impactTick!==game.tick)continue;
-    const p=project(animal),s=p.scale||1;
-    ctx.save();ctx.translate(p.x,p.y);ctx.scale(s,s);ctx.translate(-animal.x,-animal.y);
-    ctx.filter='brightness(0) invert(1)';paintWolf(ctx,animal,game.tick*VIEW.step);ctx.restore();
-  }
+export function drawParticles(ctx, game, project) {
   for (const p of game.world.particles) {
     const pos = project(p);
      ctx.save(); ctx.translate(pos.x, pos.y - p.z*(pos.scale||1)); ctx.scale(pos.scale||1,pos.scale||1); ctx.rotate(p.rotation);
@@ -78,14 +72,23 @@ export function drawParticles(ctx, game, project, paintWolf) {
   for(const animal of game.world.creatures) {
     if(!(animal.impactUntil>game.tick))continue;
     const p=project({x:animal.impactX,y:animal.impactY}),age=(game.tick-animal.impactTick)*VIEW.step;
-    const k=p.scale||1,s=(10-age*18)*k;
-    ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=Math.min(1,(animal.impactUntil-game.tick)/6);
-    ctx.shadowColor='#fff2d5';ctx.shadowBlur=5;ctx.fillStyle='#ffffff';
-    ctx.beginPath();ctx.moveTo(-s*1.6,0);ctx.lineTo(-s*0.22,-s*0.2);ctx.lineTo(0,-s);ctx.lineTo(s*0.23,-s*0.2);ctx.lineTo(s*1.6,0);ctx.lineTo(s*0.2,s*0.22);ctx.lineTo(0,s);ctx.lineTo(-s*0.22,s*0.2);ctx.closePath();ctx.fill();
-    ctx.shadowBlur=0;ctx.strokeStyle='#ffd38a';ctx.lineWidth=1.8*k;
-    for(let i=0;i<3;i++) {
-      const a=-2.3+i*1.45,r=(12+age*65)*k;
-      ctx.beginPath();ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);ctx.lineTo(Math.cos(a)*(r+5*k),Math.sin(a)*(r+5*k));ctx.stroke();
+    const k=p.scale||1;
+    // A short shoulder slash fades over nine fixed steps (0.15 seconds).
+    ctx.save();ctx.translate(p.x,p.y);ctx.scale(k,k);ctx.globalAlpha=Math.max(0,1-age/.15);
+    ctx.shadowColor='#fff3d0';ctx.shadowBlur=4;ctx.fillStyle='#fff0d0';
+    ctx.beginPath();ctx.moveTo(-8,7);ctx.quadraticCurveTo(-1,-1,7,-6);ctx.lineTo(1,2);ctx.closePath();ctx.fill();ctx.restore();
+  }
+  const hero=game.player;
+  if(hero.action==='thrust'&&hero.actionTime>0&&game.world.slots[game.world.selected]==='spear') {
+    const frame=Math.min(2,Math.floor((1-hero.actionTime/SURVIVOR.actionTime)*3)),thrust=frame<2?17:5;
+    const shoulder=project({x:hero.x+15*SURVIVOR.scale*hero.facing,y:hero.y-31*SURVIVOR.scale*1.10});
+    const tip=project({x:hero.x+(90+thrust)*SURVIVOR.scale*hero.facing,y:hero.y-36*SURVIVOR.scale*1.10});
+    ctx.save();ctx.strokeStyle='rgba(248,237,211,.62)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(shoulder.x+hero.facing*18,shoulder.y-15);ctx.quadraticCurveTo((shoulder.x+tip.x)/2,tip.y-17,tip.x,tip.y);ctx.stroke();
+    if(game.world.creatures.some(a=>a.impactUntil>game.tick)) {
+      ctx.translate(tip.x,tip.y);ctx.shadowColor='rgba(255,200,120,0.7)';ctx.shadowBlur=6;
+      ctx.fillStyle='rgba(255,200,120,0.7)';ctx.beginPath();ctx.moveTo(-9,0);ctx.lineTo(-1,-1);ctx.lineTo(0,-9);ctx.lineTo(1,-1);ctx.lineTo(9,0);ctx.lineTo(1,1);ctx.lineTo(0,9);ctx.lineTo(-1,1);ctx.closePath();ctx.fill();
+      ctx.shadowBlur=0;ctx.fillStyle='#fff3d0';ctx.fillRect(-1.5,-1.5,3,3);
     }
     ctx.restore();
   }
@@ -102,7 +105,7 @@ export function createWeather(seed) {
   return function weather(c,g,bx,by,ground) {
     const phase=g.clock.phase,time=g.tick*VIEW.step,dusk=phase==='dusk',night=phase==='night';
     c.save();c.fillStyle=dusk?'#ffb452':P.ash;
-    const count=dusk?22:38;
+    const count=dusk?0:38; // The beacon owns its ten distinct rising embers.
     for(let n=0;n<count;n++) {
       const i=n*6;
       let x=((flakes[i]*1280-time*flakes[i+2])%1280+1280)%1280;
